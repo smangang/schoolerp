@@ -90,6 +90,7 @@ select pg_temp.check_refused('visitor reads admissions', 'select * from admissio
 select pg_temp.check_count('visitor sees published notices only', $$select * from cms_content where slug like 't-%'$$, 1);
 select pg_temp.check_refused('visitor skips the admission form', $$insert into admissions (applicant_name, parent_name, phone) values ('A', 'B', '9876543210')$$);
 select pg_temp.check_count('visitor reads website details', 'select * from site_info()', 1);
+select pg_temp.check_refused('visitor lists staff', 'select * from staff_accounts()');
 select pg_temp.check_refused('visitor makes a super admin', $$select create_first_super_admin('00000000-0000-0000-0000-000000000006', 'x')$$);
 
 \echo Super admin
@@ -100,6 +101,10 @@ select pg_temp.check_refused('admin saves a token that is not encrypted', $$upda
 select pg_temp.check_refused('admin picks custom domain mode with no domain', $$update system_settings set tunnel_mode = 'NAMED_TUNNEL'$$);
 select pg_temp.check_refused('admin forges tunnel status', $$update system_settings set tunnel_status = 'ONLINE'$$);
 select pg_temp.check_refused('admin locks themself out', $$update profiles set is_active = false where id = '00000000-0000-0000-0000-000000000001'$$);
+select pg_temp.check_count('admin lists staff, not families', $$select * from staff_accounts() where email like '%@test.local'$$, 5);
+select pg_temp.check_refused('admin probes emails through the API', $$select email_in_use('a@b.c', '00000000-0000-0000-0000-000000000003')$$);
+select pg_temp.check_refused('admin ends sessions through the API', $$select end_sessions('00000000-0000-0000-0000-000000000003')$$);
+select pg_temp.check_allowed('admin marks a temporary password', $$update profiles set must_change_password = true where id = '00000000-0000-0000-0000-000000000003'$$);
 select pg_temp.check_allowed('admin turns access on', 'update system_settings set online_access_enabled = true');
 select pg_temp.check_count('status becomes STARTING, change is credited', $$select id from system_settings where tunnel_status = 'STARTING' and updated_by = '00000000-0000-0000-0000-000000000001'$$, 1);
 
@@ -124,6 +129,8 @@ select pg_temp.check_refused('clerk edits a payment', 'update transactions set a
 select pg_temp.check_refused('clerk deletes a payment', 'delete from transactions');
 select pg_temp.check_refused('clerk promotes themself', $$update profiles set role = 'super_admin' where id = '00000000-0000-0000-0000-000000000002'$$);
 select pg_temp.check_refused('clerk changes fee structure', 'update fee_structures set amount = 1');
+select pg_temp.check_count('clerk cannot list staff emails', 'select * from staff_accounts()', 0);
+select pg_temp.check_refused('clerk adds an account', $$insert into profiles (id, full_name, role) values ('00000000-0000-0000-0000-000000000009', 'x', 'super_admin')$$);
 select pg_temp.check_allowed('clerk moves an application along', $$update admissions set status = 'Applied', office_note = 'Called' where id = '90000000-0000-0000-0000-000000000001'$$);
 select pg_temp.check_refused('clerk rewrites an application', $$update admissions set phone = '1111111111'$$);
 select pg_temp.check_refused('clerk deletes an application', 'delete from admissions');
@@ -133,6 +140,7 @@ select pg_temp.check_refused('clerk edits website details', 'update system_setti
 \echo Teacher
 select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
 select pg_temp.check_count('teacher sees own class only', $$select * from students where admission_no like 'T-%'$$, 1);
+select pg_temp.check_refused('teacher keeps a temporary password', $$update profiles set must_change_password = false where id = '00000000-0000-0000-0000-000000000003'$$);
 select pg_temp.check_allowed('teacher marks attendance', $$insert into attendance (student_id, class_id, status) values ('50000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Absent')$$);
 select pg_temp.check_refused('teacher marks another class', $$insert into attendance (student_id, class_id) values ('50000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000002')$$);
 select pg_temp.check_allowed('teacher enters marks', $$insert into exam_marks values ('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 40, 50)$$);
@@ -164,6 +172,7 @@ select pg_temp.check_refused('teacher edits published marks', 'update exam_marks
 select pg_temp.act_as('00000000-0000-0000-0000-000000000007');
 select pg_temp.check_count('former admin sees no settings', 'select id from system_settings', 0);
 select pg_temp.check_count('former admin sees no students', 'select * from students', 0);
+select pg_temp.check_count('former admin cannot list staff', 'select * from staff_accounts()', 0);
 select pg_temp.check_refused('former admin reactivates themself', $$update profiles set is_active = true where id = '00000000-0000-0000-0000-000000000007'$$);
 
 reset role;
