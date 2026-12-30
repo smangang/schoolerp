@@ -2,7 +2,7 @@
 
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
-Phase 1 is built: the server stack, database, sign-in and the internet gateway.
+Built so far: phase 1 (server stack, database, sign-in, internet gateway) and phase 2 (public website and admissions).
 
 ## Set up on Windows
 
@@ -34,6 +34,18 @@ After changing the code, run `start-school-server.bat` again. It rebuilds the po
 1. In the Cloudflare dashboard, create a tunnel and copy its token.
 2. Add a public hostname to the tunnel, such as `portal.yourschool.edu.in`, with the service `http://nextjs:3000`.
 3. In the portal choose **Your school's own domain**, enter the domain and token, and click **Save & switch mode**.
+
+## Website and admissions
+
+- The home page is public. Staff use **Sign in** at the top right.
+- **Website** in the admin screens holds notices, events, photo albums, the home page photo and the school's details.
+  Turn off **Show on the website** to keep something as a draft.
+- Photos are scaled down in the browser before they are sent, which also removes their GPS position.
+- Applications from the website arrive under **Admissions**, where the super admin and accountants can open the documents,
+  set a status and keep a private note. Only the super admin can delete one.
+- From the internet, one connection can send 5 applications an hour and the school accepts 300 a day. The school network
+  has no limit, so the office can enter walk-in applications on the same form.
+- To stop taking applications, open **Edit school details** and turn off **Accept admission applications online**.
 
 ## How it fits together
 

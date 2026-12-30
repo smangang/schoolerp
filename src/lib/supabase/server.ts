@@ -25,7 +25,7 @@ export async function createClient() {
   })
 }
 
-/** Bypasses row-level security. Only for first-run setup. */
+/** Bypasses row-level security. Only for first-run setup and the public admission form. */
 export function createServiceClient() {
   return createSupabaseClient(supabaseUrl(), process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },

@@ -8,8 +8,11 @@ import { AUTH_COOKIE } from '@/lib/supabase/cookie'
 // and static files.
 export const config = { runtime: 'nodejs' }
 
-/** Which role each area needs. Row-level security enforces the same in the database. */
-const AREAS: Record<string, string[]> = { '/admin': ['super_admin'] }
+/** Which role each area needs, most specific first. Row-level security enforces the same in the database. */
+const AREAS: Record<string, string[]> = {
+  '/admin/admissions': ['super_admin', 'accountant'],
+  '/admin': ['super_admin'],
+}
 
 const CACHE_MS = 1000
 let cached = { at: 0, open: false, schoolName: 'The school' }
@@ -84,7 +87,7 @@ export async function middleware(request: NextRequest) {
     .eq('id', data.user.id)
     .maybeSingle()
   const allowed = profile?.is_active && AREAS[area].includes(profile.role)
-  return allowed ? response : redirect(request, '/', response)
+  return allowed ? response : redirect(request, '/portal', response)
 }
 
 function redirect(request: NextRequest, path: string, from?: NextResponse) {

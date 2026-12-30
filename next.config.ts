@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
     // Middleware runs in front of /supabase, and would otherwise cut uploads off
     // at 10 MB. Matches FILE_SIZE_LIMIT in docker-compose.yml, plus form overhead.
     middlewareClientMaxBodySize: '52mb',
+    // Four admission documents of 5 MB, or a batch of website photos.
+    serverActions: { bodySizeLimit: '22mb' },
   },
   // Everything goes through port 3000, so one tunnel URL also covers Auth and Storage.
   async rewrites() {

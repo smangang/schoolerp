@@ -71,6 +71,7 @@ insert into fee_structures (id, academic_year_id, class_id, fee_head, amount, fr
   ('70000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Tuition', 500, 'Monthly', 10);
 insert into fee_invoices (id, student_id, fee_structure_id, month_year, amount_due) values
   ('80000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '70000000-0000-0000-0000-000000000001', '2026-12', 500);
+insert into admissions (id, applicant_name, parent_name, phone) values ('90000000-0000-0000-0000-000000000001', 'A', 'B', '9876543210');
 insert into cms_content (type, title, slug, is_public, published_at) values
   ('Notice', 'Live', 't-live', true, now()), ('Notice', 'Draft', 't-draft', false, null), ('Notice', 'Later', 't-later', true, now() + interval '1 day');
 
@@ -87,8 +88,8 @@ select pg_temp.check_refused('visitor reads settings', 'select * from system_set
 select pg_temp.check_refused('visitor reads students', 'select * from students');
 select pg_temp.check_refused('visitor reads admissions', 'select * from admissions');
 select pg_temp.check_count('visitor sees published notices only', $$select * from cms_content where slug like 't-%'$$, 1);
-select pg_temp.check_allowed('visitor sends an inquiry', $$insert into admissions (applicant_name, parent_name, phone) values ('A', 'B', '9876543210')$$);
-select pg_temp.check_refused('visitor approves own inquiry', $$insert into admissions (applicant_name, parent_name, phone, status) values ('A', 'B', '9876543210', 'Approved')$$);
+select pg_temp.check_refused('visitor skips the admission form', $$insert into admissions (applicant_name, parent_name, phone) values ('A', 'B', '9876543210')$$);
+select pg_temp.check_count('visitor reads website details', 'select * from site_info()', 1);
 select pg_temp.check_refused('visitor makes a super admin', $$select create_first_super_admin('00000000-0000-0000-0000-000000000006', 'x')$$);
 
 \echo Super admin
@@ -123,6 +124,11 @@ select pg_temp.check_refused('clerk edits a payment', 'update transactions set a
 select pg_temp.check_refused('clerk deletes a payment', 'delete from transactions');
 select pg_temp.check_refused('clerk promotes themself', $$update profiles set role = 'super_admin' where id = '00000000-0000-0000-0000-000000000002'$$);
 select pg_temp.check_refused('clerk changes fee structure', 'update fee_structures set amount = 1');
+select pg_temp.check_allowed('clerk moves an application along', $$update admissions set status = 'Applied', office_note = 'Called' where id = '90000000-0000-0000-0000-000000000001'$$);
+select pg_temp.check_refused('clerk rewrites an application', $$update admissions set phone = '1111111111'$$);
+select pg_temp.check_refused('clerk deletes an application', 'delete from admissions');
+select pg_temp.check_refused('clerk publishes a notice', $$insert into cms_content (type, title, slug) values ('Notice', 'x', 't-x')$$);
+select pg_temp.check_refused('clerk edits website details', 'update system_settings set admissions_open = false');
 
 \echo Teacher
 select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
@@ -131,6 +137,7 @@ select pg_temp.check_allowed('teacher marks attendance', $$insert into attendanc
 select pg_temp.check_refused('teacher marks another class', $$insert into attendance (student_id, class_id) values ('50000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000002')$$);
 select pg_temp.check_allowed('teacher enters marks', $$insert into exam_marks values ('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 40, 50)$$);
 select pg_temp.check_count('teacher cannot see fees', 'select * from fee_invoices', 0);
+select pg_temp.check_count('teacher cannot see admissions', 'select * from admissions', 0);
 select pg_temp.check_count('teacher sees parent of own student', $$select * from profiles where role = 'parent'$$, 1);
 select pg_temp.act_as('00000000-0000-0000-0000-000000000004');
 select pg_temp.check_count('other teacher does not', $$select * from profiles where role = 'parent'$$, 0);

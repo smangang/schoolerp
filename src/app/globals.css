@@ -16,6 +16,8 @@
   --open: #0f6b42;
   --wait: #8a5200;
   --closed: #a8261d;
+  --signal: #f6c637;
+  --signal-foreground: #14203f;
 }
 
 @theme inline {
@@ -34,6 +36,14 @@
   --color-open: var(--open);
   --color-wait: var(--wait);
   --color-closed: var(--closed);
+  --color-signal: var(--signal);
+  --color-signal-foreground: var(--signal-foreground);
+  --animate-ticker: ticker 40s linear -19s infinite;
+}
+
+@keyframes ticker {
+  from { transform: translateX(100%); }
+  to { transform: translateX(-100%); }
 }
 
 @layer base {

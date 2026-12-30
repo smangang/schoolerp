@@ -40,5 +40,5 @@ export async function createSuperAdmin(_: SetupState, form: FormData): Promise<S
   const { error: signInError } = await supabase.auth.signInWithPassword({ email: values.email, password })
   if (signInError) redirect('/login')
   await supabase.from('system_settings').update({ school_name: values.school }).not('id', 'is', null)
-  redirect('/admin/settings/internet')
+  redirect('/admin/website/details')
 }

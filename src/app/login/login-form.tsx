@@ -18,7 +18,7 @@ export function LoginForm({ anonKey }: { anonKey: string }) {
       email: String(form.get('email')),
       password: String(form.get('password')),
     })
-    if (!error) return window.location.assign('/')
+    if (!error) return window.location.assign('/portal')
     setPending(false)
     setError(
       error.status === 400
