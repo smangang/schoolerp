@@ -90,6 +90,7 @@ select pg_temp.check_refused('visitor reads admissions', 'select * from admissio
 select pg_temp.check_count('visitor sees published notices only', $$select * from cms_content where slug like 't-%'$$, 1);
 select pg_temp.check_refused('visitor skips the admission form', $$insert into admissions (applicant_name, parent_name, phone) values ('A', 'B', '9876543210')$$);
 select pg_temp.check_count('visitor reads website details', 'select * from site_info()', 1);
+select pg_temp.check_refused('visitor adds a class', $$select save_class(null, 'x', null)$$);
 select pg_temp.check_refused('visitor lists staff', 'select * from staff_accounts()');
 select pg_temp.check_refused('visitor makes a super admin', $$select create_first_super_admin('00000000-0000-0000-0000-000000000006', 'x')$$);
 
@@ -101,6 +102,13 @@ select pg_temp.check_refused('admin saves a token that is not encrypted', $$upda
 select pg_temp.check_refused('admin picks custom domain mode with no domain', $$update system_settings set tunnel_mode = 'NAMED_TUNNEL'$$);
 select pg_temp.check_refused('admin forges tunnel status', $$update system_settings set tunnel_status = 'ONLINE'$$);
 select pg_temp.check_refused('admin locks themself out', $$update profiles set is_active = false where id = '00000000-0000-0000-0000-000000000001'$$);
+select save_class(null, ' T Nursery ', null);
+select pg_temp.check_count('new class goes first', $$select 1 from classes where name = 'T Nursery' and sort_order = (select min(sort_order) from classes)$$, 1);
+select save_class((select id from classes where name = 'T Nursery'), 'T LKG', '20000000-0000-0000-0000-000000000001');
+select pg_temp.check_count('moved class follows the one chosen', $$select 1 from classes a join classes b on b.sort_order = a.sort_order + 1 where a.name = 'T1' and b.name = 'T LKG'$$, 1);
+select pg_temp.check_count('no two classes share a place', 'select sort_order from classes group by 1 having count(*) > 1', 0);
+select set_current_year('10000000-0000-0000-0000-000000000001');
+select pg_temp.check_count('one current school year', $$select 1 from academic_years where is_current$$, 1);
 select pg_temp.check_count('admin lists staff, not families', $$select * from staff_accounts() where email like '%@test.local'$$, 5);
 select pg_temp.check_refused('admin probes emails through the API', $$select email_in_use('a@b.c', '00000000-0000-0000-0000-000000000003')$$);
 select pg_temp.check_refused('admin ends sessions through the API', $$select end_sessions('00000000-0000-0000-0000-000000000003')$$);
@@ -129,6 +137,9 @@ select pg_temp.check_refused('clerk edits a payment', 'update transactions set a
 select pg_temp.check_refused('clerk deletes a payment', 'delete from transactions');
 select pg_temp.check_refused('clerk promotes themself', $$update profiles set role = 'super_admin' where id = '00000000-0000-0000-0000-000000000002'$$);
 select pg_temp.check_refused('clerk changes fee structure', 'update fee_structures set amount = 1');
+select pg_temp.check_refused('clerk adds a class', $$select save_class(null, 'x', null)$$);
+select pg_temp.check_refused('clerk changes the school year', $$select set_current_year('10000000-0000-0000-0000-000000000001')$$);
+select pg_temp.check_refused('clerk assigns a teacher', 'update sections set class_teacher_id = null');
 select pg_temp.check_count('clerk cannot list staff emails', 'select * from staff_accounts()', 0);
 select pg_temp.check_refused('clerk adds an account', $$insert into profiles (id, full_name, role) values ('00000000-0000-0000-0000-000000000009', 'x', 'super_admin')$$);
 select pg_temp.check_allowed('clerk moves an application along', $$update admissions set status = 'Applied', office_note = 'Called' where id = '90000000-0000-0000-0000-000000000001'$$);

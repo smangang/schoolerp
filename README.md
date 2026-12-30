@@ -3,7 +3,7 @@
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway) phase 2 (public website and
-admissions), and staff accounts from phase 3.
+admissions), and staff accounts and class setup from phase 3.
 
 ## Set up on Windows
 
@@ -43,6 +43,14 @@ After changing the code, run `start-school-server.bat` again. It rebuilds the po
 - **Reset password** makes a new temporary password and signs the person out everywhere.
 - **Turn off account** closes the portal to someone who has left and keeps their past work.
 - Everyone can change their own password by clicking their name at the top.
+
+## Classes
+
+- **Classes** holds the school year, classes, sections, class teachers and subjects. Class 1 to 12 are there from the start;
+  add Nursery or KG and choose their place in the list.
+- Type several sections at once, such as `A, B, C`, and copy a subject list from one class to the next.
+- A teacher sees the students of a section when they are its class teacher or teach one of the class's subjects.
+- Something already in use, such as a section with students, cannot be deleted.
 
 ## Website and admissions
 
