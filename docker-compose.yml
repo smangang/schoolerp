@@ -1,0 +1,229 @@
+name: school-erp-local
+
+services:
+  # ---------------------------------------------------------------------------
+  # 1. PostgreSQL Database (Supabase Core)
+  # ---------------------------------------------------------------------------
+  supabase-db:
+    image: supabase/postgres:15.6.1.143
+    container_name: school-supabase-db
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      PGPORT: 5432
+      POSTGRES_PORT: 5432
+      PGPASSWORD: ${POSTGRES_PASSWORD:-SchoolSuperSecretDB2026}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-SchoolSuperSecretDB2026}
+      PGDATABASE: postgres
+      POSTGRES_DB: postgres
+      JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-token-with-at-least-32-characters-long}
+      JWT_EXP: 3600
+    volumes:
+      - supabase_db_data:/var/lib/postgresql/data
+      - ./supabase/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -h localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - school_net
+
+  # ---------------------------------------------------------------------------
+  # 2. Supabase Auth (GoTrue)
+  # ---------------------------------------------------------------------------
+  supabase-auth:
+    image: supabase/gotrue:v2.164.0
+    container_name: school-supabase-auth
+    restart: unless-stopped
+    depends_on:
+      supabase-db:
+        condition: service_healthy
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: ${PUBLIC_SITE_URL:-http://localhost:3000/supabase}
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD:-SchoolSuperSecretDB2026}@supabase-db:5432/postgres
+      GOTRUE_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:3000}
+      GOTRUE_URI_ALLOW_LIST: "*"
+      GOTRUE_DISABLE_SIGNUP: "false"
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-token-with-at-least-32-characters-long}
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "true"
+      GOTRUE_SMS_AUTOCONFIRM: "true"
+    networks:
+      - school_net
+
+  # ---------------------------------------------------------------------------
+  # 3. Supabase PostgREST API
+  # ---------------------------------------------------------------------------
+  supabase-rest:
+    image: postgrest/postgrest:v12.2.3
+    container_name: school-supabase-rest
+    restart: unless-stopped
+    depends_on:
+      supabase-db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD:-SchoolSuperSecretDB2026}@supabase-db:5432/postgres
+      PGRST_DB_SCHEMAS: public,storage,graphql_public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-token-with-at-least-32-characters-long}
+      PGRST_DB_USE_LEGACY_GUCS: "false"
+    networks:
+      - school_net
+
+  # ---------------------------------------------------------------------------
+  # 4. Supabase Storage API (Student Photos, PDFs, Admission Docs)
+  # ---------------------------------------------------------------------------
+  supabase-storage:
+    image: supabase/storage-api:v1.11.13
+    container_name: school-supabase-storage
+    restart: unless-stopped
+    depends_on:
+      supabase-db:
+        condition: service_healthy
+      supabase-rest:
+        condition: service_started
+    environment:
+      ANON_KEY: ${SUPABASE_ANON_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0}
+      SERVICE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU}
+      POSTGREST_URL: http://supabase-rest:3000
+      PGRST_JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-token-with-at-least-32-characters-long}
+      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD:-SchoolSuperSecretDB2026}@supabase-db:5432/postgres
+      FILE_SIZE_LIMIT: 52428800
+      STORAGE_BACKEND: file
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      TENANT_ID: stub
+      REGION: local
+      GLOBAL_S3_BUCKET: stub
+    volumes:
+      - supabase_storage_data:/var/lib/storage
+    networks:
+      - school_net
+
+  # ---------------------------------------------------------------------------
+  # 5. Supabase Kong API Gateway
+  # ---------------------------------------------------------------------------
+  supabase-kong:
+    image: kong:2.8.1
+    container_name: school-supabase-kong
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    depends_on:
+      - supabase-auth
+      - supabase-rest
+      - supabase-storage
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /var/lib/kong/kong.yml
+      KONG_DNS_ORDER: LAST,A,CNAME
+      KONG_PLUGINS: request-transformer,cors,key-auth,acl,basic-auth
+    volumes:
+      - ./supabase/kong.yml:/var/lib/kong/kong.yml:ro
+    networks:
+      - school_net
+
+  # ---------------------------------------------------------------------------
+  # 6. Supabase Studio (Local Database GUI on http://localhost:3001)
+  # ---------------------------------------------------------------------------
+  supabase-studio:
+    image: supabase/studio:20241029-46e1e40
+    container_name: school-supabase-studio
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    depends_on:
+      - supabase-kong
+    environment:
+      STUDIO_PG_META_URL: http://supabase-kong:8000/pg
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-SchoolSuperSecretDB2026}
+      DEFAULT_ORGANIZATION_NAME: School ERP
+      DEFAULT_PROJECT_NAME: Local Campus Server
+      SUPABASE_URL: http://supabase-kong:8000
+      SUPABASE_PUBLIC_URL: http://localhost:8000
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0}
+      SUPABASE_SERVICE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU}
+    networks:
+      - school_net
+
+  # ---------------------------------------------------------------------------
+  # 7. Next.js 15 School ERP Application
+  # ---------------------------------------------------------------------------
+  nextjs:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: school-erp-web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      supabase-db:
+        condition: service_healthy
+      supabase-kong:
+        condition: service_started
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_SUPABASE_URL: /supabase
+      INTERNAL_SUPABASE_URL: http://supabase-kong:8000
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU}
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-SchoolSuperSecretDB2026}@supabase-db:5432/postgres
+      SCHOOL_LAN_SUBNETS: "127.0.0.1,::1,192.168.,10.,172."
+      TUNNEL_CONTROL_URL: http://cloudflared-supervisor:4040
+    volumes:
+      - local_backups:/app/backups
+    networks:
+      - school_net
+
+  # ---------------------------------------------------------------------------
+  # 8. Dynamic Cloudflare Tunnel Supervisor (Quick Temp URL + Custom Domain)
+  # ---------------------------------------------------------------------------
+  cloudflared-supervisor:
+    image: cloudflare/cloudflared:latest
+    container_name: school-cloudflared
+    restart: unless-stopped
+    depends_on:
+      - nextjs
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "Starting Cloudflare Tunnel Supervisor..."
+        mkdir -p /shared
+        while true; do
+          if [ -f /shared/tunnel.stop ]; then
+            echo "Tunnel paused by System Admin."
+            sleep 5
+          elif [ -f /shared/tunnel.token ] && [ -s /shared/tunnel.token ]; then
+            TOKEN=$$(cat /shared/tunnel.token)
+            echo "Starting Named Custom Domain Tunnel..."
+            cloudflared tunnel --no-autoupdate --metrics 0.0.0.0:4040 run --token "$$TOKEN" || sleep 5
+          else
+            echo "Starting Free Quick Tunnel (*.trycloudflare.com)..."
+            cloudflared tunnel --no-autoupdate --metrics 0.0.0.0:4040 --url http://nextjs:3000 2>&1 | tee /shared/cloudflared.log || sleep 5
+          fi
+        done
+    volumes:
+      - tunnel_shared:/shared
+    networks:
+      - school_net
+
+volumes:
+  supabase_db_data:
+  supabase_storage_data:
+  local_backups:
+  tunnel_shared:
+
+networks:
+  school_net:
+    driver: bridge
