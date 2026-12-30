@@ -1,79 +1,100 @@
 @echo off
-setlocal enabledelayedexpansion
-title School ERP Local Server Launcher (Windows)
-color 0A
+setlocal
+title School ERP server
+cd /d "%~dp0"
 
-echo ============================================================================
-echo   SCHOOL MANAGEMENT ERP - LOCAL WINDOWS SERVER LAUNCHER
-echo ============================================================================
+echo.
+echo   School ERP server
+echo   =================
 echo.
 
-:: 1. Check if Docker Desktop is running
+rem --- 1. Docker Desktop ------------------------------------------------------
+where docker >nul 2>&1
+if errorlevel 1 (
+    echo   Docker Desktop is not installed.
+    echo   Install it from https://www.docker.com/products/docker-desktop/ and run this file again.
+    goto failed
+)
+
 docker info >nul 2>&1
-if %errorlevel% neq 0 (
-    echo [INFO] Docker Desktop is not running. Starting Docker Desktop...
-    start "" "C:\Program Files\Docker\Docker\Docker Desktop.exe"
-    echo [WAIT] Waiting for Docker engine to initialize (this may take 20-40 seconds)...
-    :wait_docker
-    timeout /t 5 /nobreak >nul
-    docker info >nul 2>&1
-    if %errorlevel% neq 0 goto wait_docker
+if not errorlevel 1 goto docker_ready
+
+echo   Starting Docker Desktop. This can take a minute or two...
+start "" "%ProgramFiles%\Docker\Docker\Docker Desktop.exe"
+set /a TRIES=0
+
+:wait_docker
+timeout /t 5 /nobreak >nul
+docker info >nul 2>&1
+if not errorlevel 1 goto docker_ready
+set /a TRIES+=1
+if %TRIES% lss 48 goto wait_docker
+echo   Docker Desktop did not start within 4 minutes. Open it from the Start menu,
+echo   follow anything it asks, and run this file again.
+goto failed
+
+:docker_ready
+echo   [OK] Docker is running
+
+rem --- 2. Secrets for this school, first run only ------------------------------
+if exist ".env" goto env_ready
+echo   First run: creating secret keys for this school...
+docker run --rm -v "%cd%:/work" -w /work node:22-alpine node scripts/init-env.mjs
+if errorlevel 1 (
+    echo   The keys could not be created. The first run needs an internet connection.
+    goto failed
 )
-echo [OK] Docker engine is ready.
-echo.
+echo   Keep a copy of the .env file somewhere safe. The database cannot be opened without it.
 
-:: 2. Create required folders if missing
-if not exist "supabase\migrations" mkdir "supabase\migrations"
-if not exist "backups" mkdir "backups"
+:env_ready
 
-:: 3. Detect Windows LAN IPv4 Address for School Wi-Fi access
-set "LAN_IP=localhost"
-for /f "tokens=2 delims=:" %%a in ('ipconfig ^| findstr /c:"IPv4 Address"') do (
-    set "TEMP_IP=%%a"
-    set "TEMP_IP=!TEMP_IP: =!"
-    if not "!TEMP_IP!"=="127.0.0.1" (
-        set "LAN_IP=!TEMP_IP!"
-        goto ip_found
-    )
+rem --- 3. Start ---------------------------------------------------------------
+echo   Starting the server. The first run downloads about 1.5 GB and can take a while...
+docker compose build --quiet
+if not errorlevel 1 goto start_containers
+
+rem With no internet the build cannot check for updates. Use the last version built.
+docker image inspect school-erp-web school-erp-tunnel-controller >nul 2>&1
+if errorlevel 1 (
+    echo   The server could not be built. The first run needs an internet connection.
+    goto failed
 )
-:ip_found
+echo   Could not check for updates, so the version already on this PC is used.
 
-:: 4. Start all containers (Next.js + Self-Hosted Supabase + Cloudflare Tunnel)
-echo [INFO] Starting School ERP & Local Supabase containers...
-docker compose up -d --build
-
-if %errorlevel% neq 0 (
-    color 0C
+:start_containers
+docker compose up -d --no-build
+if errorlevel 1 (
     echo.
-    echo [ERROR] Failed to start containers. Check Docker Desktop logs.
-    pause
-    exit /b 1
+    echo   The server did not start. The messages above say which part failed.
+    echo   For details run:  docker compose logs
+    goto failed
 )
 
-echo.
-echo [WAIT] Waiting 8 seconds for Cloudflare Quick Tunnel to assign temporary URL...
-timeout /t 8 /nobreak >nul
+rem --- 4. Addresses -------------------------------------------------------------
+rem The adapter that has a gateway is the real network, not a WSL or Docker one.
+set "LAN_IP="
+for /f "usebackq delims=" %%a in (`powershell -NoProfile -Command "(Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1).IPv4Address.IPAddress"`) do if not defined LAN_IP set "LAN_IP=%%a"
 
-:: 5. Extract temporary *.trycloudflare.com URL from container logs if active
-set "PUBLIC_URL=Not active yet (check Admin -> Internet Gateway)"
-for /f "tokens=*" %%u in ('docker logs school-cloudflared 2^>^&1 ^| findstr /r "https://[a-z0-9-]*\.trycloudflare\.com"') do (
-    for %%w in (%%u) do (
-        echo %%w | findstr /c:"trycloudflare.com" >nul && set "PUBLIC_URL=%%w"
-    )
+set "PUBLIC_URL="
+for /f "usebackq delims=" %%u in (`docker compose exec -T supabase-db psql -U postgres -tAc "select active_public_url from system_settings where online_access_enabled"`) do set "PUBLIC_URL=%%u"
+
+echo.
+echo   The server is running. You can close this window.
+echo.
+echo   On this PC          http://localhost:3000
+if defined LAN_IP echo   On school Wi-Fi     http://%LAN_IP%:3000
+if defined PUBLIC_URL (
+    echo   On the internet     %PUBLIC_URL%
+) else (
+    echo   On the internet     See Internet gateway in the portal
 )
-
-echo ============================================================================
-echo   SERVER IS LIVE!
-echo ============================================================================
-echo   1. Local PC Access      : http://localhost:3000
-echo   2. School Wi-Fi (LAN)   : http://!LAN_IP!:3000
-echo   3. Supabase Studio (DB) : http://localhost:3001
-echo   4. Public Temp URL      : !PUBLIC_URL!
-echo ============================================================================
+echo   Database admin      http://localhost:3001  (this PC only)
 echo.
-echo Opening School ERP Admin Portal in your browser...
-start http://localhost:3000
+start "" http://localhost:3000
+pause
+exit /b 0
 
-echo Press any key to view live server logs (or close this window; server stays running in background).
-pause >nul
-docker compose logs -f nextjs cloudflared-supervisor
+:failed
+echo.
+pause
+exit /b 1

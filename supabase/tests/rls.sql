@@ -1,0 +1,170 @@
+-- Signs in as each role and checks what it can and cannot do. Rolls everything back.
+-- Run: docker compose exec -T supabase-db psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/rls.sql
+\set QUIET on
+\pset tuples_only on
+begin;
+set local client_min_messages = notice;
+alter default privileges grant execute on functions to public;
+grant tunnel_controller to postgres;
+
+-- Start from the first-run settings, whatever this school currently uses.
+update system_settings set online_access_enabled = false, tunnel_mode = 'QUICK_TUNNEL', custom_domain = null, cloudflare_tunnel_token = null;
+
+create function pg_temp.act_as(who text, api_role text default 'authenticated') returns void language plpgsql as $$
+begin
+  perform set_config('role', api_role, true);
+  perform set_config('request.jwt.claims', case when who is null then '{}' else json_build_object('sub', who, 'role', api_role)::text end, true);
+end $$;
+create function pg_temp.check_count(label text, query text, expected bigint) returns void language plpgsql as $$
+declare actual bigint;
+begin
+  execute 'select count(*) from (' || query || ') q' into actual;
+  if actual <> expected then raise exception 'FAIL %: expected %, got %', label, expected, actual; end if;
+  raise notice 'ok   %', label;
+end $$;
+-- Passes when the statement errors or touches no rows.
+create function pg_temp.check_refused(label text, statement text) returns void language plpgsql as $$
+declare touched bigint;
+begin
+  begin
+    execute statement;
+    get diagnostics touched = row_count;
+  exception when insufficient_privilege or check_violation then
+    raise notice 'ok   % (refused)', label; return;
+  end;
+  if touched > 0 then raise exception 'FAIL %: was allowed', label; end if;
+  raise notice 'ok   % (no rows)', label;
+end $$;
+create function pg_temp.check_allowed(label text, statement text) returns void language plpgsql as $$
+declare touched bigint;
+begin
+  execute statement;
+  get diagnostics touched = row_count;
+  if touched = 0 then raise exception 'FAIL %: changed nothing', label; end if;
+  raise notice 'ok   %', label;
+end $$;
+
+-- People: 1 admin, 2 accountant, 3 teacher of 1-A, 4 teacher of 2-A, 5 parent, 6 student, 7 deactivated admin
+insert into auth.users (id, email)
+  select ('00000000-0000-0000-0000-00000000000' || n)::uuid, 'u' || n || '@test.local' from generate_series(1, 7) n;
+insert into profiles (id, full_name, role, is_active) values
+  ('00000000-0000-0000-0000-000000000001', 'Admin', 'super_admin', true),
+  ('00000000-0000-0000-0000-000000000002', 'Clerk', 'accountant', true),
+  ('00000000-0000-0000-0000-000000000003', 'Teacher One', 'teacher', true),
+  ('00000000-0000-0000-0000-000000000004', 'Teacher Two', 'teacher', true),
+  ('00000000-0000-0000-0000-000000000005', 'Parent', 'parent', true),
+  ('00000000-0000-0000-0000-000000000006', 'Student', 'student', true),
+  ('00000000-0000-0000-0000-000000000007', 'Former admin', 'super_admin', false);
+insert into academic_years (id, name, start_date, end_date) values ('10000000-0000-0000-0000-000000000001', 'T', '2026-04-01', '2027-03-31');
+insert into classes (id, name) values ('20000000-0000-0000-0000-000000000001', 'T1'), ('20000000-0000-0000-0000-000000000002', 'T2');
+insert into sections (id, class_id, section_name, class_teacher_id) values
+  ('30000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'A', '00000000-0000-0000-0000-000000000003'),
+  ('30000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000002', 'A', '00000000-0000-0000-0000-000000000004');
+insert into subjects (id, name, code, class_id, teacher_id) values
+  ('40000000-0000-0000-0000-000000000001', 'Maths', 'M', '20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003');
+insert into students (id, profile_id, full_name, admission_no, class_id, section_id) values
+  ('50000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000006', 'Child', 'T-1', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001'),
+  ('50000000-0000-0000-0000-000000000002', null, 'Other child', 'T-2', '20000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000002');
+insert into student_parents values ('00000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000001', 'Mother', true);
+insert into exams (id, academic_year_id, name, term) values ('60000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Unit test', '1');
+insert into fee_structures (id, academic_year_id, class_id, fee_head, amount, frequency, due_day) values
+  ('70000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Tuition', 500, 'Monthly', 10);
+insert into fee_invoices (id, student_id, fee_structure_id, month_year, amount_due) values
+  ('80000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '70000000-0000-0000-0000-000000000001', '2026-12', 500);
+insert into cms_content (type, title, slug, is_public, published_at) values
+  ('Notice', 'Live', 't-live', true, now()), ('Notice', 'Draft', 't-draft', false, null), ('Notice', 'Later', 't-later', true, now() + interval '1 day');
+
+-- First on purpose: Postgres caches name lookups per session, so a later check
+-- would pass even if this role could not run the trigger by itself.
+\echo Tunnel controller on a fresh connection
+select pg_temp.act_as(null, 'tunnel_controller');
+select pg_temp.check_allowed('controller reports status', $$update system_settings set tunnel_error = null where true$$);
+
+\echo Visitor
+select pg_temp.act_as(null, 'anon');
+select pg_temp.check_count('gateway_state is public', 'select * from gateway_state()', 1);
+select pg_temp.check_refused('visitor reads settings', 'select * from system_settings');
+select pg_temp.check_refused('visitor reads students', 'select * from students');
+select pg_temp.check_refused('visitor reads admissions', 'select * from admissions');
+select pg_temp.check_count('visitor sees published notices only', $$select * from cms_content where slug like 't-%'$$, 1);
+select pg_temp.check_allowed('visitor sends an inquiry', $$insert into admissions (applicant_name, parent_name, phone) values ('A', 'B', '9876543210')$$);
+select pg_temp.check_refused('visitor approves own inquiry', $$insert into admissions (applicant_name, parent_name, phone, status) values ('A', 'B', '9876543210', 'Approved')$$);
+select pg_temp.check_refused('visitor makes a super admin', $$select create_first_super_admin('00000000-0000-0000-0000-000000000006', 'x')$$);
+
+\echo Super admin
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_count('admin reads settings', 'select school_name, has_tunnel_token from system_settings', 1);
+select pg_temp.check_refused('admin reads the tunnel token', 'select cloudflare_tunnel_token from system_settings');
+select pg_temp.check_refused('admin saves a token that is not encrypted', $$update system_settings set cloudflare_tunnel_token = 'eyJhIjoi'$$);
+select pg_temp.check_refused('admin picks custom domain mode with no domain', $$update system_settings set tunnel_mode = 'NAMED_TUNNEL'$$);
+select pg_temp.check_refused('admin forges tunnel status', $$update system_settings set tunnel_status = 'ONLINE'$$);
+select pg_temp.check_refused('admin locks themself out', $$update profiles set is_active = false where id = '00000000-0000-0000-0000-000000000001'$$);
+select pg_temp.check_allowed('admin turns access on', 'update system_settings set online_access_enabled = true');
+select pg_temp.check_count('status becomes STARTING, change is credited', $$select id from system_settings where tunnel_status = 'STARTING' and updated_by = '00000000-0000-0000-0000-000000000001'$$, 1);
+
+\echo Tunnel controller
+select pg_temp.act_as(null, 'tunnel_controller');
+select pg_temp.check_allowed('controller reports a URL', $$update system_settings set tunnel_status = 'ONLINE', active_public_url = 'https://a-b.trycloudflare.com' where online_access_enabled$$);
+select pg_temp.check_refused('controller turns access on', 'update system_settings set online_access_enabled = true');
+select pg_temp.check_refused('controller reads students', 'select * from students');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_allowed('admin turns access off', 'update system_settings set online_access_enabled = false');
+select pg_temp.act_as(null, 'tunnel_controller');
+select pg_temp.check_allowed('a late ONLINE report arrives', $$update system_settings set tunnel_status = 'ONLINE' where true$$);
+select pg_temp.check_count('paused stays paused', $$select 1 from system_settings where tunnel_status = 'PAUSED_BY_ADMIN'$$, 1);
+
+\echo Accountant
+select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
+select pg_temp.check_count('clerk cannot see settings', 'select id from system_settings', 0);
+select pg_temp.check_refused('clerk turns access on', 'update system_settings set online_access_enabled = true');
+select pg_temp.check_count('clerk sees all students', $$select * from students where admission_no like 'T-%'$$, 2);
+select pg_temp.check_allowed('clerk takes a cash payment', $$insert into transactions (invoice_id, amount_paid, payment_mode) values ('80000000-0000-0000-0000-000000000001', 500, 'Cash')$$);
+select pg_temp.check_refused('clerk edits a payment', 'update transactions set amount_paid = 1');
+select pg_temp.check_refused('clerk deletes a payment', 'delete from transactions');
+select pg_temp.check_refused('clerk promotes themself', $$update profiles set role = 'super_admin' where id = '00000000-0000-0000-0000-000000000002'$$);
+select pg_temp.check_refused('clerk changes fee structure', 'update fee_structures set amount = 1');
+
+\echo Teacher
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_count('teacher sees own class only', $$select * from students where admission_no like 'T-%'$$, 1);
+select pg_temp.check_allowed('teacher marks attendance', $$insert into attendance (student_id, class_id, status) values ('50000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Absent')$$);
+select pg_temp.check_refused('teacher marks another class', $$insert into attendance (student_id, class_id) values ('50000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000002')$$);
+select pg_temp.check_allowed('teacher enters marks', $$insert into exam_marks values ('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 40, 50)$$);
+select pg_temp.check_count('teacher cannot see fees', 'select * from fee_invoices', 0);
+select pg_temp.check_count('teacher sees parent of own student', $$select * from profiles where role = 'parent'$$, 1);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000004');
+select pg_temp.check_count('other teacher does not', $$select * from profiles where role = 'parent'$$, 0);
+select pg_temp.check_refused('other teacher changes marks', 'update exam_marks set marks_obtained = 0');
+
+\echo Parent and student
+select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
+select pg_temp.check_count('parent sees own child only', 'select * from students', 1);
+select pg_temp.check_count('parent sees child attendance', 'select * from attendance', 1);
+select pg_temp.check_count('parent sees invoice', 'select * from fee_invoices', 1);
+select pg_temp.check_count('parent sees receipt', 'select * from transactions', 1);
+select pg_temp.check_count('marks hidden before publishing', 'select * from exam_marks', 0);
+select pg_temp.check_refused('parent marks invoice paid', $$update fee_invoices set status = 'Paid'$$);
+select pg_temp.check_refused('parent records a payment', $$insert into transactions (invoice_id, amount_paid, payment_mode) values ('80000000-0000-0000-0000-000000000001', 1, 'Cash')$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_allowed('admin publishes results', 'update exams set results_published = true');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000006');
+select pg_temp.check_count('student sees published marks', 'select * from exam_marks', 1);
+select pg_temp.check_count('student sees only own profile', 'select * from profiles', 1);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_refused('teacher edits published marks', 'update exam_marks set marks_obtained = 50');
+
+\echo Deactivated account
+select pg_temp.act_as('00000000-0000-0000-0000-000000000007');
+select pg_temp.check_count('former admin sees no settings', 'select id from system_settings', 0);
+select pg_temp.check_count('former admin sees no students', 'select * from students', 0);
+select pg_temp.check_refused('former admin reactivates themself', $$update profiles set is_active = true where id = '00000000-0000-0000-0000-000000000007'$$);
+
+reset role;
+do $$
+declare missing text;
+begin
+  select string_agg(tablename, ', ') into missing from pg_tables where schemaname = 'public' and not rowsecurity;
+  if missing is not null then raise exception 'FAIL tables without row-level security: %', missing; end if;
+end $$;
+\echo All row-level security checks passed
+rollback;

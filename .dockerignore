@@ -1,0 +1,9 @@
+.git
+.next
+node_modules
+.env*
+backups
+supabase
+tunnel-controller
+*.md
+*.bat

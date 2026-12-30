@@ -1,0 +1,110 @@
+_format_version: "2.1"
+_transform: true
+
+# Keys are filled in when the container starts (see docker-compose.yml).
+consumers:
+  - username: anon
+    keyauth_credentials:
+      - key: __ANON_KEY__
+  - username: service_role
+    keyauth_credentials:
+      - key: __SERVICE_ROLE_KEY__
+
+acls:
+  - consumer: anon
+    group: anon
+  - consumer: service_role
+    group: admin
+
+services:
+  - name: auth-admin
+    url: http://supabase-auth:9999/admin
+    routes:
+      - name: auth-admin
+        strip_path: true
+        paths: [/auth/v1/admin]
+    plugins:
+      - name: key-auth
+        config: { hide_credentials: false }
+      - name: acl
+        config: { hide_groups_header: true, allow: [admin] }
+
+  - name: auth
+    url: http://supabase-auth:9999/
+    routes:
+      - name: auth
+        strip_path: true
+        paths: [/auth/v1/]
+    plugins:
+      - name: cors
+      - name: key-auth
+        config: { hide_credentials: false }
+      - name: acl
+        config: { hide_groups_header: true, allow: [admin, anon] }
+
+  - name: rest
+    url: http://supabase-rest:3000/
+    routes:
+      - name: rest
+        strip_path: true
+        paths: [/rest/v1/]
+    plugins:
+      - name: cors
+      - name: key-auth
+        config: { hide_credentials: false }
+      - name: acl
+        config: { hide_groups_header: true, allow: [admin, anon] }
+
+  - name: realtime-tenants-blocked
+    url: http://realtime-dev.supabase-realtime:4000/api/tenants
+    routes:
+      - name: realtime-tenants-blocked
+        paths: [/realtime/v1/api/tenants, /realtime/v1/api/openapi]
+    plugins:
+      - name: request-termination
+        config: { status_code: 403, message: Access is forbidden. }
+
+  - name: realtime-rest
+    url: http://realtime-dev.supabase-realtime:4000/api
+    routes:
+      - name: realtime-rest
+        strip_path: true
+        paths: [/realtime/v1/api]
+    plugins:
+      - name: cors
+      - name: key-auth
+        config: { hide_credentials: false }
+      - name: acl
+        config: { hide_groups_header: true, allow: [admin, anon] }
+
+  - name: realtime-ws
+    url: http://realtime-dev.supabase-realtime:4000/socket
+    routes:
+      - name: realtime-ws
+        strip_path: true
+        paths: [/realtime/v1/]
+    plugins:
+      - name: cors
+      - name: key-auth
+        config: { hide_credentials: false }
+      - name: acl
+        config: { hide_groups_header: true, allow: [admin, anon] }
+
+  # No key-auth: <img> and download links cannot send an apikey header. Storage
+  # checks bucket visibility, the user's token or the signed URL itself.
+  - name: storage
+    url: http://supabase-storage:5000/
+    routes:
+      - name: storage
+        strip_path: true
+        paths: [/storage/v1/]
+    plugins:
+      - name: cors
+      # Files share the portal's origin through /supabase, so an uploaded HTML or
+      # SVG file must not be able to run script as the signed-in user.
+      - name: response-transformer
+        config:
+          add:
+            headers:
+              - "Content-Security-Policy:default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; sandbox"
+              - "X-Content-Type-Options:nosniff"
