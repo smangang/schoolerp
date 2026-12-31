@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { useAction } from '@/lib/use-action'
 import { cancelReceipt } from '../../actions'
 
-export function CancelReceipt({ no }: { no: number }) {
+export function CancelReceipt({ no, online }: { no: number; online: boolean }) {
   const { message, pending, run } = useAction()
   return (
     <details className="mt-10 max-w-xl">
@@ -16,7 +16,7 @@ export function CancelReceipt({ no }: { no: number }) {
         const data = new FormData(event.currentTarget)
         run(() => cancelReceipt(no, data))
       }}>
-        <Field id="reason" label="Reason" hint="The receipt stays on record, marked as cancelled, and its bills are owed again. This cannot be undone.">
+        <Field id="reason" label="Reason" hint={`The receipt stays on record, marked as cancelled, and its bills are owed again. This cannot be undone.${online ? ' Then give the money back under Online payments.' : ''}`}>
           <Input id="reason" name="reason" aria-describedby="reason-hint" maxLength={200} required />
         </Field>
         <Message message={message} />

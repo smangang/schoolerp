@@ -5,7 +5,7 @@ the admin screen. The full specification is in [school-erp-windows-cloudflare-pr
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
 staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, teachers' remarks, staff leave, substitute teachers, parent-teacher meetings, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
 receipts, ID cards and certificates).
-Daily backups are here early, from phase 5.
+Daily backups and online fee payment are here early, from phase 5.
 
 ## Set up on Windows
 
@@ -51,7 +51,8 @@ After changing the code, run `start-school-server.bat` again. It rebuilds the po
 
 To put a backup back, double-click `restore-backup.bat` on the server PC. It asks which one, first saves the portal as it is
 now, and leaves internet access off. On a new PC, run `start-school-server.bat` first and copy the file into the `backups`
-folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel token has to be entered again.
+folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel token and the Razorpay keys have to be entered again.
+If parents pay online, compare the payments after the backup with the Razorpay dashboard: the restored portal does not know them.
 
 ## Staff accounts
 
@@ -189,8 +190,22 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
   first. The receipt opens as a PDF with a copy for the parent and one for the school.
 - Receipt numbers have no gaps. Nobody can edit or delete a receipt. The super admin can cancel one, which keeps it on record.
 - Only the super admin gives discounts, removes bills and sets a student's own amount.
-- **Collection** shows what was taken on any days, by cash, UPI and bank transfer, and by who took it.
+- **Collection** shows what was taken on any days, by cash, UPI, bank transfer and online, and by who took it.
 - Enter dues from before the portal with **Add a charge** in the student's fee account.
+
+### Online payment
+
+- Parents tick bills on their **Fees** page and pay through [Razorpay](https://razorpay.com). The receipt is made by the portal, with the next
+  number. It needs internet access to be on.
+- The super admin sets it up under **Fees**, **Online payments**: save the test keys, make a test payment of ₹1, and when Razorpay
+  has approved the account, save the live keys and turn on **Parents can pay online**. Parents never see test payments.
+- The portal asks Razorpay itself whether an order is paid, so a payment is found even when the parent's phone lost its connection.
+  It asks every minute at first and then less often. With the school's own domain, Razorpay can also notify the portal at once.
+- When bills were paid at the counter while an online payment was on its way, the money that is left over is listed under **To give back**.
+  So is a payment whose receipt was cancelled. The super admin gives it back from there. Do it there and not in the Razorpay
+  dashboard, so that the portal knows.
+- Razorpay receives the amount, the school's name and the parent's mobile number, but nothing about the student. Its charges are
+  taken from what it pays out to the school, so the amount in the bank is lower than the receipts.
 
 ## ID cards and certificates
 
@@ -216,7 +231,7 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
 - **New password** replaces a forgotten one. **Remove** closes that student to the parent at once, and deletes the account when
   no other student is left on it. For a new mobile number, remove the parent and add them again.
 - Parents see homework, attendance, the timetable, unpaid fees with receipts, and results with the report card once they are
-  published. They change nothing. Away from the school's network they need the internet gateway to be on.
+  published. They can pay fees online if the school allows it, and change nothing else. Away from the school's network they need the internet gateway to be on.
 
 ## Student accounts
 
