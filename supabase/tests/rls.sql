@@ -876,6 +876,21 @@ select pg_temp.act_as(null, 'service_role');
 select pg_temp.check_count('nothing to a parent who has paid', 'select * from claim_whatsapp()', 0);
 select pg_temp.check_count('and it leaves the list', 'select * from outbound_queue', 0);
 
+\echo Copies in the cloud
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_refused('admin saves a plain cloud secret', $$update system_settings set cloud_backup_secret = 'plain'$$);
+select pg_temp.check_refused('admin saves a plain recovery key', $$update system_settings set cloud_backup_recovery_key = 'plain'$$);
+select pg_temp.check_refused('backups go to another server', $$update system_settings set cloud_backup_host = 'evil.example'$$);
+select pg_temp.check_refused('copies without a recovery key', $$update system_settings set cloud_backup_since = now(), cloud_backup_host = repeat('a', 32) || '.r2.cloudflarestorage.com', cloud_backup_bucket = 'school', cloud_backup_key_id = 'x', cloud_backup_secret = 'v1:x'$$);
+select pg_temp.check_allowed('admin turns copies on', $$update system_settings set cloud_backup_since = now(), cloud_backup_host = repeat('a', 32) || '.r2.cloudflarestorage.com', cloud_backup_bucket = 'school', cloud_backup_key_id = 'x', cloud_backup_secret = 'v1:x', cloud_backup_recovery_key = 'v1:x'$$);
+select pg_temp.check_refused('admin reads the cloud secret back', 'select cloud_backup_secret from system_settings');
+select pg_temp.check_refused('admin reads the recovery key back', 'select cloud_backup_recovery_key from system_settings');
+select pg_temp.check_refused('admin claims a copy that was not made', 'update backup_runs set cloud_at = now()');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
+select pg_temp.check_refused('clerk sends backups elsewhere', $$update system_settings set cloud_backup_bucket = 'other'$$);
+select pg_temp.act_as(null, 'service_role');
+select pg_temp.check_allowed('service records a copy', 'update backup_runs set cloud_at = now()');
+
 select pg_temp.act_as('00000000-0000-0000-0000-000000000007');
 select pg_temp.check_count('former admin sees no settings', 'select id from system_settings', 0);
 select pg_temp.check_count('former admin sees no students', 'select * from students', 0);
