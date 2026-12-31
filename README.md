@@ -3,7 +3,7 @@
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
-staff accounts, class setup, student records and attendance from phase 3.
+staff accounts, class setup, student records and attendance from phase 3. Daily backups are here early, from phase 5.
 
 ## Set up on Windows
 
@@ -12,7 +12,7 @@ staff accounts, class setup, student records and attendance from phase 3.
 2. Copy this folder to the PC and double-click `start-school-server.bat`. The first run needs internet.
 3. The browser opens a page to create the super admin account. Do this straight away: until it is done, anyone on the
    school network could.
-4. Copy the `.env` file somewhere safe. The database and the saved tunnel token cannot be opened without it.
+4. Copy the `.env` file somewhere safe. This PC's database and the saved tunnel token cannot be opened without it. A backup can.
 
 If other devices cannot open `http://<PC address>:3000`, allow Docker Desktop through Windows Firewall for private networks.
 
@@ -35,6 +35,21 @@ After changing the code, run `start-school-server.bat` again. It rebuilds the po
 1. In the Cloudflare dashboard, create a tunnel and copy its token.
 2. Add a public hostname to the tunnel, such as `portal.yourschool.edu.in`, with the service `http://nextjs:3000`.
 3. In the portal choose **Your school's own domain**, enter the domain and token, and click **Save & switch mode**.
+
+## Backups
+
+- Every day at 3 pm the server saves the database and all uploaded files as one file in the `backups` folder. If the PC was off
+  then, it does so as soon as it is on again. The last 7 days, 5 weeks and 12 months are kept.
+- **Backups** in the portal shows the last one, makes one on request and downloads them. The super admin sees a yellow bar on
+  every screen when there has been no backup for 2 days.
+- **Download one to a pen drive every week and keep it outside the school.** The `backups` folder is on the same PC as the
+  portal. The file has no password, so keep it as safe as the paper records.
+- To save backups to another disk that is always connected, add `BACKUP_DIR=F:/school-backups` to `.env` and run
+  `start-school-server.bat`.
+
+To put a backup back, double-click `restore-backup.bat` on the server PC. It asks which one, first saves the portal as it is
+now, and leaves internet access off. On a new PC, run `start-school-server.bat` first and copy the file into the `backups`
+folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel token has to be entered again.
 
 ## Staff accounts
 

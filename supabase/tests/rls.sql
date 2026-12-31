@@ -75,6 +75,21 @@ insert into admissions (id, applicant_name, parent_name, phone) values ('9000000
 insert into cms_content (type, title, slug, is_public, published_at) values
   ('Notice', 'Live', 't-live', true, now()), ('Notice', 'Draft', 't-draft', false, null), ('Notice', 'Later', 't-later', true, now() + interval '1 day');
 
+\echo Backup schedule
+delete from backup_runs;
+select pg_temp.check_count('first backup is due at once', $$select 1 where app.claim_backup('2027-01-05 08:00+05:30') is not null$$, 1);
+select pg_temp.check_count('not twice at a time', $$select 1 where app.claim_backup('2027-01-05 08:01+05:30') is null$$, 1);
+update backup_runs set finished_at = '2027-01-05 08:02+05:30', file_name = 'x';
+select pg_temp.check_count('nothing due before 3 pm', $$select 1 where app.claim_backup('2027-01-05 14:59+05:30') is null$$, 1);
+select pg_temp.check_count('due at 3 pm', $$select 1 where app.claim_backup('2027-01-05 15:00+05:30') is not null$$, 1);
+update backup_runs set finished_at = '2027-01-05 15:01+05:30', error = 'x' where finished_at is null;
+select pg_temp.check_count('waits after a failure', $$select 1 where app.claim_backup('2027-01-05 15:20+05:30') is null$$, 1);
+select pg_temp.check_count('then tries again', $$select 1 where app.claim_backup('2027-01-05 15:32+05:30') is not null$$, 1);
+update backup_runs set finished_at = '2027-01-05 15:33+05:30', file_name = 'x' where finished_at is null;
+select pg_temp.check_count('next morning is not due', $$select 1 where app.claim_backup('2027-01-06 08:00+05:30') is null$$, 1);
+select pg_temp.check_count('catches up after days off', $$select 1 where app.claim_backup('2027-01-09 08:00+05:30') is not null$$, 1);
+delete from backup_runs;
+
 -- First on purpose: Postgres caches name lookups per session, so a later check
 -- would pass even if this role could not run the trigger by itself.
 \echo Tunnel controller on a fresh connection
@@ -94,6 +109,7 @@ select pg_temp.check_refused('visitor adds a class', $$select save_class(null, '
 select pg_temp.check_refused('visitor looks up students', $$select student_import_lookup(array['T-1'])$$);
 select pg_temp.check_refused('visitor asks for the latest number', 'select latest_admission_no()');
 select pg_temp.check_refused('visitor reads attendance', 'select * from attendance_overview(current_date)');
+select pg_temp.check_refused('visitor asks for a backup', 'select request_backup()');
 select pg_temp.check_refused('visitor lists staff', 'select * from staff_accounts()');
 select pg_temp.check_refused('visitor makes a super admin', $$select create_first_super_admin('00000000-0000-0000-0000-000000000006', 'x')$$);
 
@@ -117,6 +133,11 @@ select pg_temp.check_refused('admin probes emails through the API', $$select ema
 select pg_temp.check_refused('admin ends sessions through the API', $$select end_sessions('00000000-0000-0000-0000-000000000003')$$);
 select pg_temp.check_allowed('admin marks a temporary password', $$update profiles set must_change_password = true where id = '00000000-0000-0000-0000-000000000003'$$);
 select pg_temp.check_allowed('admin turns access on', 'update system_settings set online_access_enabled = true');
+select request_backup();
+select request_backup();
+select pg_temp.check_count('asking twice makes one backup', 'select * from backup_runs where finished_at is null', 1);
+select pg_temp.check_refused('admin claims a backup through the API', 'select app.claim_backup()');
+select pg_temp.check_refused('admin edits backup history', 'update backup_runs set error = null');
 select pg_temp.check_count('status becomes STARTING, change is credited', $$select id from system_settings where tunnel_status = 'STARTING' and updated_by = '00000000-0000-0000-0000-000000000001'$$, 1);
 
 \echo Tunnel controller
@@ -145,6 +166,8 @@ select pg_temp.check_allowed('clerk edits a student', $$update students set guar
 select pg_temp.check_refused('clerk deletes a student', $$delete from students where admission_no = 'T-3'$$);
 select pg_temp.check_count('import finds numbers already used', $$select 1 where student_import_lookup(array['t-1', 'T-9']) -> 'existing' = '["t-1"]'$$, 1);
 select pg_temp.check_refused('clerk adds a class', $$select save_class(null, 'x', null)$$);
+select pg_temp.check_refused('clerk asks for a backup', 'select request_backup()');
+select pg_temp.check_count('clerk cannot see backups', 'select * from backup_runs', 0);
 select pg_temp.check_refused('clerk changes the school year', $$select set_current_year('10000000-0000-0000-0000-000000000001')$$);
 select pg_temp.check_refused('clerk assigns a teacher', 'update sections set class_teacher_id = null');
 select pg_temp.check_count('clerk cannot list staff emails', 'select * from staff_accounts()', 0);

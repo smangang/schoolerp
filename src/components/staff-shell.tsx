@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { signOut } from '@/app/actions'
 import { Button } from '@/components/ui/button'
 import { getSchoolName, getSession, type AppRole } from '@/lib/session'
+import { BackupWarning } from './backup-warning'
 import { StaffNav } from './staff-nav'
 
 const LINKS: { href: string; label: string; roles: AppRole[] }[] = [
@@ -13,6 +14,7 @@ const LINKS: { href: string; label: string; roles: AppRole[] }[] = [
   { href: '/admin/website', label: 'Website', roles: ['super_admin'] },
   { href: '/admin/staff', label: 'Staff', roles: ['super_admin'] },
   { href: '/admin/settings/internet', label: 'Internet gateway', roles: ['super_admin'] },
+  { href: '/admin/settings/backups', label: 'Backups', roles: ['super_admin'] },
 ]
 
 /** The bar at the top of every staff screen. Sends away anyone whose role is not listed. */
@@ -33,6 +35,7 @@ export async function StaffShell({ roles, children }: { roles: AppRole[]; childr
         </div>
         <StaffNav links={LINKS.filter((link) => link.roles.includes(role)).map(({ href, label }) => ({ href, label }))} />
       </header>
+      {role === 'super_admin' && <BackupWarning />}
       {children}
     </>
   )

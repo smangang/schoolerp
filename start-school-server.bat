@@ -20,7 +20,10 @@ docker info >nul 2>&1
 if not errorlevel 1 goto docker_ready
 
 echo   Starting Docker Desktop. This can take a minute or two...
-start "" "%ProgramFiles%\Docker\Docker\Docker Desktop.exe"
+rem Docker Desktop can be installed for everyone or for one Windows user.
+set "DOCKER_APP=%ProgramFiles%\Docker\Docker\Docker Desktop.exe"
+if not exist "%DOCKER_APP%" set "DOCKER_APP=%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe"
+start "" "%DOCKER_APP%"
 set /a TRIES=0
 
 :wait_docker
@@ -54,7 +57,7 @@ docker compose build --quiet
 if not errorlevel 1 goto start_containers
 
 rem With no internet the build cannot check for updates. Use the last version built.
-docker image inspect school-erp-web school-erp-tunnel-controller >nul 2>&1
+docker image inspect school-erp-web school-erp-tunnel-controller school-erp-backup >nul 2>&1
 if errorlevel 1 (
     echo   The server could not be built. The first run needs an internet connection.
     goto failed

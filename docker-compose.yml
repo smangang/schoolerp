@@ -260,6 +260,9 @@ services:
       TUNNEL_CONTROLLER_URL: http://tunnel-controller:4040
       TUNNEL_CONTROLLER_SECRET: ${TUNNEL_CONTROLLER_SECRET:?missing in .env}
       SCHOOL_LAN_HOSTNAMES: ${SCHOOL_LAN_HOSTNAMES:-}
+    volumes:
+      # For the list and the download button.
+      - ${BACKUP_DIR:-./backups}:/backups:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
       interval: 10s
@@ -286,6 +289,35 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
+
+  # Saves the database and uploaded files to the backups folder every day.
+  backup:
+    <<: *restart
+    build: ./backup
+    image: school-erp-backup
+    init: true
+    # The image comes with a check for a database, which does not run here.
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - supabase_storage_data:/var/lib/storage:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+
+  # Only runs when restore-backup.bat asks for it.
+  restore:
+    image: school-erp-backup
+    profiles: [restore]
+    networks: [school_net]
+    init: true
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - supabase_storage_data:/var/lib/storage
+      - ${BACKUP_DIR:-./backups}:/backups
+    entrypoint: ["bash", "/backup/restore.sh"]
 
 volumes:
   supabase_db_data:
