@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { isUuid } from '@/lib/admission-form'
-import { checkGrades, checkPapers, MAX_GRADES, MAX_MARKS, parseMark, type Mark, type PaperInput } from '@/lib/exams'
+import { checkGrades, checkPapers, MAX_GRADES, MAX_MARKS, MAX_REMARK, parseMark, type Mark, type PaperInput } from '@/lib/exams'
 import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 import type { ActionOutcome } from '@/lib/use-action'
@@ -109,6 +109,24 @@ export async function saveMarks(exam: string, section: string, subject: string, 
   revalidatePath('/exams', 'layout')
   const left = entries.length - saved
   return { done: left ? `Marks saved. ${left === 1 ? '1 student is' : `${left} students are`} no longer in this section and ${left === 1 ? 'was' : 'were'} left out.` : 'Marks saved' }
+}
+
+/** `remarks` holds only what changed, and an empty one is cleared. The database decides who may save. */
+export async function saveExamRemarks(exam: string, section: string, remarks: Record<string, string>): Promise<ActionOutcome> {
+  const session = await getSession()
+  if (!session || session.mustChangePassword || !['super_admin', 'teacher'].includes(session.role ?? '')) return REFUSED
+  if (!isUuid(exam) || !isUuid(section) || !remarks || typeof remarks !== 'object') return REFUSED
+  const entries = Object.entries(remarks)
+  if (!entries.length || entries.length > 1000 || !entries.every(([id, body]) => isUuid(id) && typeof body === 'string')) return REFUSED
+  // On the card it is one paragraph.
+  const tidy = entries.map(([id, body]) => [id, body.trim().replace(/\s+/g, ' ') || null] as const)
+  if (tidy.some(([, body]) => body && body.length > MAX_REMARK)) return { error: `Shorten each remark to ${MAX_REMARK} letters.` }
+  const { data: saved, error } = await (await createClient()).rpc('save_exam_remarks', { target_exam: exam, target_section: section, entries: Object.fromEntries(tidy) })
+  if (error) return explain(error, { 42501: 'Only the class teacher and the super admin write these remarks.' })
+  if (!saved) return REFUSED
+  revalidatePath('/exams', 'layout')
+  const left = entries.length - saved
+  return { done: left ? `Remarks saved. ${left === 1 ? '1 student is' : `${left} students are`} no longer in this section and ${left === 1 ? 'was' : 'were'} left out.` : 'Remarks saved' }
 }
 
 export async function setPublished(exam: string, published: boolean): Promise<ActionOutcome> {

@@ -2,6 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import { isUuid } from '@/lib/admission-form'
 import type { ExamPaper, Grade, ResultRow } from '@/lib/exams'
+import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 
 export interface Exam {
@@ -53,6 +54,15 @@ export const getResults = cache(async (exam: string, section: string): Promise<{
   if (error) throw new Error(`Reading exam results failed: ${error.message}`)
   return data
 })
+
+/** The class teacher and the super admin write the remarks on report cards. */
+export async function canWriteRemarks(section: string): Promise<boolean> {
+  const session = await getSession()
+  if (session?.role !== 'teacher') return session?.role === 'super_admin'
+  const { data, error } = await (await createClient()).from('sections').select('id').eq('id', section).eq('class_teacher_id', session.id).maybeSingle()
+  if (error) throw new Error(`Reading a class teacher failed: ${error.message}`)
+  return Boolean(data)
+}
 
 export interface PaperDate extends ExamPaper { paper_date: string | null; start_time: string | null; end_time: string | null }
 

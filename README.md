@@ -3,7 +3,7 @@
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
-staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
+staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, teachers' remarks, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
 receipts, ID cards and certificates).
 Daily backups are here early, from phase 5.
 
@@ -119,6 +119,13 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
   child's scores and answers. Scores are practice and never count in report cards.
 - Once a student has answered, questions can be corrected, and all scores follow, but not added or removed.
 
+## Remarks
+
+- Teachers write remarks about the students they teach under **Remarks**. Each remark is either for the school only or shared
+  with the student and the parents, who find it on their overview. The school's own remarks never appear there.
+- Everyone who teaches the student, and the super admin, can read all of them. A remark is not edited. Its writer or the super
+  admin can delete it. The super admin finds the remarks on the student's record.
+
 ## Exams and report cards
 
 - The super admin adds an exam under **Exams**, which gives every subject of the chosen classes a paper. **Set papers and dates**
@@ -129,7 +136,9 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
   and as not passed. **Exempt** is for a student who does not take the subject, and leaves it out of the total.
 - Totals, percentages, grades and ranks are worked out by the portal. A student passes by reaching the pass mark in every subject.
   Only those who passed are ranked, among the whole class, and equal percentages share a rank.
-- **Publish results** locks all marks, for the super admin too, and lets report cards be printed for a section or one student.
+- The class teacher or the super admin can write a remark for each report card, from the section's page in the exam. Without one,
+  the card has lines to write on by hand.
+- **Publish results** locks all marks and remarks, for the super admin too, and lets report cards be printed for a section or one student.
   **Open marks again** undoes it to correct a mistake.
 - Each report card covers one exam, with the attendance of the school year up to the day it was published.
 

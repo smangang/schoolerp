@@ -13,8 +13,9 @@ const LINKS: { href: string; label: string; roles: AppRole[] }[] = [
   { href: '/attendance', label: 'Attendance', roles: ['super_admin', 'accountant', 'teacher'] },
   { href: '/timetable', label: 'Timetable', roles: ['super_admin', 'accountant', 'teacher'] },
   { href: '/homework', label: 'Homework', roles: ['super_admin', 'teacher'] },
-  // The super admin's row is full, so Homework links to it for them.
+  // The super admin's row is full, so for them Homework links to the quizzes and each student's record to the remarks.
   { href: '/quizzes', label: 'Quizzes', roles: ['teacher'] },
+  { href: '/remarks', label: 'Remarks', roles: ['teacher'] },
   { href: '/exams', label: 'Exams', roles: ['super_admin', 'accountant', 'teacher'] },
   { href: '/admin/classes', label: 'Classes', roles: ['super_admin'] },
   { href: '/admin/website', label: 'Website', roles: ['super_admin'] },

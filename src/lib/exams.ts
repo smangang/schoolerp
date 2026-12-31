@@ -23,10 +23,14 @@ export interface ResultRow {
   class_size: number
   came: number
   days: number
+  /** The class teacher's remark for the report card. */
+  remark: string | null
 }
 
 export const MAX_GRADES = 10
 export const MAX_MARKS = 1000
+/** What fits on a report card. The database has the same limit. */
+export const MAX_REMARK = 300
 
 export const paperName = ({ name, type }: Pick<ExamPaper, 'name' | 'type'>) => (type === 'Practical' ? `${name} (practical)` : name)
 

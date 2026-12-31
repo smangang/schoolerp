@@ -139,6 +139,7 @@ select pg_temp.check_refused('visitor reads dues', 'select * from fee_accounts')
 select pg_temp.check_refused('visitor reads the collection', 'select fee_collection(current_date, current_date)');
 select pg_temp.check_refused('visitor makes bills', $$select make_bills('2026-12-01', null, '[]')$$);
 select pg_temp.check_refused('visitor makes a certificate', $$select issue_certificate('b0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', 'Bonafide', '{"name":"Child"}')$$);
+select pg_temp.check_refused('visitor reads remarks', $$select * from family_remarks('50000000-0000-0000-0000-000000000001')$$);
 select pg_temp.check_refused('visitor reads a quiz', $$select quiz_paper('d0000000-0000-0000-0000-000000000001')$$);
 select pg_temp.check_refused('visitor lists staff', 'select * from staff_accounts()');
 select pg_temp.check_refused('visitor makes a super admin', $$select create_first_super_admin('00000000-0000-0000-0000-000000000006', 'x')$$);
@@ -311,6 +312,16 @@ select pg_temp.check_allowed('subject teacher sets it for the whole class', $$in
 select pg_temp.check_refused('teacher signs homework as someone else', $$insert into homework (class_id, subject_id, title, teacher_id) values ('20000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'x', '00000000-0000-0000-0000-000000000004')$$);
 select pg_temp.check_allowed('teacher adds a file', $$insert into storage.objects (bucket_id, name) values ('homework', 'c0000000-0000-0000-0000-000000000001/a.jpg')$$);
 select pg_temp.check_allowed('teacher shares a quiz', $$select save_quiz('d0000000-0000-0000-0000-000000000001', 'Sums', '[{"text":"2+2","options":["3","4"],"answer":1,"why":""},{"text":"3+3","options":["6","7","8"],"answer":0,"why":"Double 3"}]', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', true)$$);
+select pg_temp.check_allowed('teacher shares a remark', $$insert into student_remarks (id, student_id, body, shared) values ('f0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', 'Helps others', true)$$);
+select pg_temp.check_allowed('teacher keeps one for the school', $$insert into student_remarks (id, student_id, body, shared) values ('f0000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000001', 'Helps others', false)$$);
+select pg_temp.check_refused('teacher writes about another class', $$insert into student_remarks (id, student_id, body, shared) values ('f0000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000002', 'Helps others', true)$$);
+select pg_temp.check_refused('teacher signs a remark as someone else', $$insert into student_remarks (id, student_id, body, author_id) values ('f0000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000001', 'x', '00000000-0000-0000-0000-000000000004')$$);
+select pg_temp.check_refused('teacher rewrites a remark', $$update student_remarks set body = 'x'$$);
+select pg_temp.check_count('class teacher writes for the report card', $$select 1 where save_exam_remarks('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '{"50000000-0000-0000-0000-000000000001": "Works hard"}') = 1$$, 1);
+select pg_temp.check_refused('a remark too long for the card', $$select 1 where save_exam_remarks('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '{"50000000-0000-0000-0000-000000000001": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}') = 1$$);
+select pg_temp.check_count('no remark for another section', $$select 1 where save_exam_remarks('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '{"50000000-0000-0000-0000-000000000002": "Works hard"}') = 1$$, 0);
+select pg_temp.check_count('it is in the results', $$select 1 where exam_results('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001') -> 'students' -> 0 ->> 'remark' = 'Works hard'$$, 1);
+select pg_temp.check_refused('teacher writes past the function', $$delete from exam_remarks$$);
 select pg_temp.check_allowed('teacher keeps a draft for the class', $$select save_quiz('d0000000-0000-0000-0000-000000000002', 'Sums', '[{"text":"2+2","options":["3","4"],"answer":1,"why":""},{"text":"3+3","options":["6","7","8"],"answer":0,"why":"Double 3"}]', '40000000-0000-0000-0000-000000000001')$$);
 select pg_temp.check_refused('a quiz without a right answer', $$select save_quiz('d0000000-0000-0000-0000-000000000003', 'Sums', '[{"text":"2+2","options":["3","4"],"answer":2,"why":""},{"text":"3+3","options":["6","7","8"],"answer":0,"why":"Double 3"}]', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', true)$$);
 select pg_temp.check_refused('a quiz with one option', $$select save_quiz('d0000000-0000-0000-0000-000000000003', 'Sums', '[{"text":"x","options":["a"],"answer":0,"why":""}]', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', true)$$);
@@ -339,6 +350,10 @@ select pg_temp.check_refused('other teacher changes homework', $$update homework
 select pg_temp.check_count('other teacher sees no homework files', $$select * from storage.objects where bucket_id = 'homework'$$, 0);
 select pg_temp.check_refused('other teacher adds a file', $$insert into storage.objects (bucket_id, name) values ('homework', 'c0000000-0000-0000-0000-000000000001/b.jpg')$$);
 select pg_temp.check_count('other teacher sees no quizzes', $$select 1 from quizzes union all select 1 from quiz_questions$$, 0);
+select pg_temp.check_count('other teacher sees no remarks', $$select * from student_remarks$$, 0);
+select pg_temp.check_refused('other teacher writes one', $$insert into student_remarks (id, student_id, body, shared) values ('f0000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000001', 'Helps others', true)$$);
+select pg_temp.check_refused('other teacher deletes one', $$delete from student_remarks$$);
+select pg_temp.check_refused('other teacher writes on report cards', $$select 1 where save_exam_remarks('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '{"50000000-0000-0000-0000-000000000001": "Works hard"}') = 1$$);
 select pg_temp.check_refused('other teacher sets a quiz there', $$select save_quiz('d0000000-0000-0000-0000-000000000004', 'Sums', '[{"text":"2+2","options":["3","4"],"answer":1,"why":""},{"text":"3+3","options":["6","7","8"],"answer":0,"why":"Double 3"}]', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', true)$$);
 select pg_temp.check_refused('other teacher changes a quiz', $$select save_quiz('d0000000-0000-0000-0000-000000000001', 'Sums', '[{"text":"2+2","options":["3","4"],"answer":1,"why":""},{"text":"3+3","options":["6","7","8"],"answer":0,"why":"Double 3"}]')$$);
 select pg_temp.check_refused('other teacher hides a quiz', $$update quizzes set shared = false$$);
@@ -354,6 +369,8 @@ select pg_temp.check_count('clerk reads attendance', $$select * from attendance_
 select pg_temp.check_count('clerk sees no marks before publishing', $$select 1 from exam_marks union all select 1 where exam_results('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001') is not null$$, 0);
 select pg_temp.check_count('clerk sees no homework', 'select * from homework', 0);
 select pg_temp.check_count('clerk sees no quizzes', $$select 1 from quizzes union all select 1 from quiz_questions$$, 0);
+select pg_temp.check_count('clerk sees no remarks', $$select * from student_remarks$$, 0);
+select pg_temp.check_refused('clerk writes a remark', $$insert into student_remarks (id, student_id, body, shared) values ('f0000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000001', 'Helps others', true)$$);
 select pg_temp.check_refused('clerk changes attendance', $$update attendance set status = 'Present'$$);
 select pg_temp.check_refused('clerk marks attendance', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() - 1)$$);
 
@@ -380,6 +397,10 @@ select pg_temp.check_count('parent sees homework and its file', $$select 1 from 
 select pg_temp.check_refused('parent sets homework', $$insert into homework (id, class_id, section_id, subject_id, title) values ('c0000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Sums')$$);
 select pg_temp.check_refused('parent adds a file', $$insert into storage.objects (bucket_id, name) values ('homework', 'c0000000-0000-0000-0000-000000000001/c.jpg')$$);
 select pg_temp.check_count('parent sees shared quizzes, not the answers', $$select 1 from quizzes union all select 1 from quiz_questions$$, 1);
+select pg_temp.check_count('parent reads shared remarks only', $$select 1 from family_remarks('50000000-0000-0000-0000-000000000001') where author = 'Teacher One'$$, 1);
+select pg_temp.check_count('parent reads no other childs', $$select 1 from family_remarks('50000000-0000-0000-0000-000000000002') union all select 1 from student_remarks$$, 0);
+select pg_temp.check_refused('parent writes a remark', $$insert into student_remarks (id, student_id, body, shared) values ('f0000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000001', 'Helps others', true)$$);
+select pg_temp.check_refused('parent writes on the report card', $$select 1 where save_exam_remarks('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '{"50000000-0000-0000-0000-000000000001": "Works hard"}') = 1$$);
 select pg_temp.check_count('parent is given no paper', $$select 1 where quiz_paper('d0000000-0000-0000-0000-000000000001') is not null$$, 0);
 select pg_temp.check_missing('parent answers a quiz', $$select finish_quiz('e0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001', 1, '{1,0}')$$);
 select pg_temp.check_count('marks hidden before publishing', 'select * from exam_marks', 0);
@@ -441,12 +462,16 @@ select pg_temp.act_as('00000000-0000-0000-0000-000000000006');
 select pg_temp.check_count('student sees published marks', 'select * from exam_marks', 1);
 select pg_temp.check_count('student sees only own profile', 'select * from profiles', 1);
 select pg_temp.check_count('student sees only own record', 'select * from students', 1);
+select pg_temp.check_count('student reads shared remarks only', $$select 1 from family_remarks('50000000-0000-0000-0000-000000000001')$$, 1);
+select pg_temp.check_count('student sees the published remark', $$select 1 where child_result('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001') -> 'student' ->> 'remark' = 'Works hard'$$, 1);
 select pg_temp.check_count('student sees own result and week', $$select 1 from family_timetable('50000000-0000-0000-0000-000000000001') union all select 1 where child_result('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001') is not null$$, 2);
 select pg_temp.check_count('student cannot see a classmate''s result', $$select 1 where child_result('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000011') is not null$$, 0);
 select pg_temp.check_refused('student edits own record', $$update students set dob = '2015-01-01'$$);
 select pg_temp.check_refused('student removes an account', $$select remove_student_account('50000000-0000-0000-0000-000000000001')$$);
 select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
 select pg_temp.check_clash('teacher saves published marks', $$select save_marks('60000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '{}')$$);
+select pg_temp.check_clash('teacher changes a published remark', $$select 1 where save_exam_remarks('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '{"50000000-0000-0000-0000-000000000001": null}') = 1$$);
+select pg_temp.check_allowed('teacher deletes own remark', $$delete from student_remarks where id = 'f0000000-0000-0000-0000-000000000001'$$);
 select pg_temp.check_refused('teacher clears published marks', 'delete from exam_marks');
 select pg_temp.check_refused('teacher edits published marks', 'update exam_marks set marks_obtained = 50');
 
@@ -492,6 +517,8 @@ select pg_temp.check_refused('a former teacher sets a quiz', $$select save_quiz(
 select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
 select pg_temp.check_count('admin sees results', $$select 1 where quiz_results('d0000000-0000-0000-0000-000000000001') is not null$$, 1);
 select pg_temp.check_allowed('admin deletes quizzes', $$delete from quizzes$$);
+select pg_temp.check_count('admin reads and deletes remarks', $$select * from student_remarks$$, 1);
+select pg_temp.check_allowed('admin deletes a remark', $$delete from student_remarks$$);
 
 \echo Deactivated account
 select pg_temp.act_as('00000000-0000-0000-0000-000000000007');

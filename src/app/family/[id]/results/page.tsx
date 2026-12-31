@@ -50,6 +50,12 @@ export default async function ChildResults({ params, searchParams }: { params: P
         </tbody>
       </table>
       <p className="mt-2 text-muted-foreground">Pass mark: {exam.pass_percent}% in each subject</p>
+      {student.remark && (
+        <section aria-labelledby="remark" className="mt-5 border-l-4 border-primary bg-card px-5 py-4">
+          <h2 id="remark" className="font-bold">Class teacher’s remarks</h2>
+          <p className="break-words">{student.remark}</p>
+        </section>
+      )}
       <p className="mt-5"><a href={`/family/${child.id}/results/${exam.id}/report-card`} target="_blank" className={buttonVariants()}>Open the report card</a></p>
       {exams.length > 1 && (
         <section aria-labelledby="others" className="mt-10">

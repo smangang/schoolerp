@@ -8,7 +8,7 @@ import { money, sum } from '@/lib/fees'
 import { dueLabel } from '@/lib/homework'
 import { getSession } from '@/lib/session'
 import { STUDENT_STATUS_LABEL } from '@/lib/students'
-import { className, getChild, getChildExams, getChildResult, getUnpaid } from '../data'
+import { className, getChild, getChildExams, getChildResult, getRemarks, getUnpaid } from '../data'
 import { getChildHomework } from '../homework-list'
 import { getChildQuizzes } from '../quiz-data'
 
@@ -34,8 +34,8 @@ export default async function ChildPage({ params }: { params: Promise<{ id: stri
   const here = child.status === 'Active'
   // Fees are between the school and the parents.
   const parent = (await getSession())?.role === 'parent'
-  const [year, bills, exams, homework, quizzes] = await Promise.all([
-    getYearAttendance(child.id), parent ? getUnpaid(child.id) : [], getChildExams(child.id), here ? getChildHomework(child, { size: SHOWN }) : null, here ? getChildQuizzes(child) : null,
+  const [year, bills, exams, homework, quizzes, remarks] = await Promise.all([
+    getYearAttendance(child.id), parent ? getUnpaid(child.id) : [], getChildExams(child.id), here ? getChildHomework(child, { size: SHOWN }) : null, here ? getChildQuizzes(child) : null, getRemarks(child.id),
   ])
   const latest = exams[0]
   const result = latest && (await getChildResult(latest.id, child.id))
@@ -88,6 +88,12 @@ export default async function ChildPage({ params }: { params: Promise<{ id: stri
         {parent && <Part title="Fees" href={`${base}/fees`} more={bills.length ? 'See what is due' : 'See receipts'}>
           <p>{bills.length ? `${money(sum(bills.map(({ balance }) => balance)))} to pay` : 'Nothing to pay'}{overdue > 0 && <span className="font-semibold text-destructive">, {money(overdue)} overdue</span>}</p>
         </Part>}
+        {remarks.length > 0 && (
+          <Part title="Teachers’ remarks" href={`${base}/remarks`} more={remarks.length > 1 ? `See all ${remarks.length}` : 'Open remarks'}>
+            <p className="line-clamp-3 break-words">{remarks[0].body}</p>
+            <p className="text-muted-foreground">{remarks[0].author}, {formatDate(remarks[0].created_at)}</p>
+          </Part>
+        )}
         <Part title="Results" href={`${base}/results`} more="Open results">
           {result ? <p>{latest.name}: {outcome(result.student)}{!result.student.missing && result.student.maximum > 0 && `, ${percent(result.student.total, result.student.maximum)}%`}</p> : <p>No results yet</p>}
         </Part>

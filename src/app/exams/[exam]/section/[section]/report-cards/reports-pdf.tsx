@@ -76,7 +76,7 @@ function Card({ exam, section, papers, student, school, logo }: { exam: Exam; se
       </View>
       <View wrap={false} style={{ marginTop: 18 }}>
         <Text style={s.bold}>Class teacher’s remarks</Text>
-        <View style={s.blank} /><View style={s.blank} />
+        {student.remark ? <Text style={{ marginTop: 4 }}>{student.remark}</Text> : <><View style={s.blank} /><View style={s.blank} /></>}
         <Text style={{ marginTop: 14, fontSize: 9 }}>
           Grades: {exam.grades.map(({ grade, from }) => `${grade} from ${from}%`).join(', ')}
         </Text>

@@ -48,6 +48,15 @@ export async function getChildResult(exam: string, student: string): Promise<Chi
   return data
 }
 
+export interface ChildRemark { id: string; body: string; author: string; created_at: string }
+
+/** The remarks teachers have shared with the family, newest first. */
+export async function getRemarks(student: string): Promise<ChildRemark[]> {
+  const { data, error } = await (await createClient()).rpc('family_remarks', { target_student: student })
+  if (error) throw new Error(`Reading a child's remarks failed: ${error.message}`)
+  return data as ChildRemark[]
+}
+
 export interface ChildBill { id: string; title: string; frequency: 'Monthly' | 'Quarterly' | 'Annual' | null; month_year: string | null; amount_paid: number; balance: number; due_date: string }
 
 /** What is still to pay, oldest first. */

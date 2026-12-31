@@ -10,6 +10,7 @@ import { createClient } from '@/lib/supabase/server'
 import { FeeSummary } from './fee-summary'
 import { AttendanceSummary } from './attendance-summary'
 import { Papers } from './papers'
+import { Remarks } from './remarks'
 import { ParentAccounts } from './parent-accounts'
 import { StudentAccount } from './student-account'
 import { EditStudent } from './edit-student'
@@ -39,6 +40,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         <Papers studentId={id} status={data.status} />
         <FeeSummary studentId={id} />
         <AttendanceSummary studentId={id} />
+        {session?.role === 'super_admin' && <Remarks studentId={id} />}
       </EditStudent>
     </main>
   )

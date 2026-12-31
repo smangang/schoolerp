@@ -5,7 +5,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { describeMissing, gradeFor, outcome, paperName, passes, percent, showMark } from '@/lib/exams'
 import { getSession } from '@/lib/session'
 import { cn } from '@/lib/utils'
-import { getExam, getPapers, getProgress, getResults } from '../../../data'
+import { canWriteRemarks, getExam, getPapers, getProgress, getResults } from '../../../data'
 
 export const metadata: Metadata = { title: 'Results' }
 
@@ -17,11 +17,12 @@ export default async function SectionPage({ params }: { params: Promise<{ exam: 
   // Only the sections this person may see are in the list.
   const section = progress.find(({ section_id }) => section_id === sectionId)
   if (!section) notFound()
-  const [results, papers] = await Promise.all([getResults(id, sectionId), getPapers(id, section.class_id)])
   const published = exam.results_published
+  const [results, papers, remarks] = await Promise.all([getResults(id, sectionId), getPapers(id, section.class_id), !published && canWriteRemarks(sectionId)])
   const office = session?.role !== 'teacher'
   const undated = papers.filter(({ paper_date }) => !paper_date).length
   const here = `/exams/${id}/section/${sectionId}`
+  const written = results?.students.filter(({ remark }) => remark).length ?? 0
   const started = results?.students.some(({ marks }) => Object.keys(marks).length)
   return (
     <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6">
@@ -54,6 +55,9 @@ export default async function SectionPage({ params }: { params: Promise<{ exam: 
               return <li key={paper.subject_id}>{paper.can_enter ? <Link href={`${here}/marks/${paper.subject_id}`} className={cn(row, 'hover:bg-muted')}>{line}</Link> : <div className={row}>{line}</div>}</li>
             })}
           </ul>
+          {remarks && results && results.students.length > 0 && (
+            <p className="mt-4"><Link href={`${here}/remarks`} className="text-primary underline underline-offset-4">Write remarks for the report cards</Link>, {written} of {results.students.length} written</p>
+          )}
         </section>
       )}
       {!results ? <p className="text-muted-foreground">Results appear here once they are published.</p> : started && (
