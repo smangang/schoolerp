@@ -6,10 +6,14 @@ const supabase = process.env.INTERNAL_SUPABASE_URL ?? 'http://supabase-kong:8000
 const nextConfig: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  // The PDF library loads these by a name made at run time, so the build does not see that it needs them.
+  outputFileTracingIncludes: Object.fromEntries(['/fees/receipts/**', '/admin/students/**', '/exams/**', '/family/**'].map((route) => [route, ['./node_modules/pdfkit/js/standard-fonts/**']])),
   experimental: {
     // Middleware runs in front of /supabase, and would otherwise cut uploads off
     // at 10 MB. Matches FILE_SIZE_LIMIT in docker-compose.yml, plus form overhead.
     middlewareClientMaxBodySize: '52mb',
+    // Four admission documents of 5 MB, or a batch of website photos.
+    serverActions: { bodySizeLimit: '22mb' },
   },
   // Everything goes through port 3000, so one tunnel URL also covers Auth and Storage.
   async rewrites() {

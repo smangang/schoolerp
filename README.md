@@ -2,7 +2,10 @@
 
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
-Phase 1 is built: the server stack, database, sign-in and the internet gateway.
+Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
+staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, teachers' remarks, staff leave, substitute teachers, parent-teacher meetings, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
+receipts, ID cards and certificates).
+Daily backups are here early, from phase 5.
 
 ## Set up on Windows
 
@@ -11,7 +14,7 @@ Phase 1 is built: the server stack, database, sign-in and the internet gateway.
 2. Copy this folder to the PC and double-click `start-school-server.bat`. The first run needs internet.
 3. The browser opens a page to create the super admin account. Do this straight away: until it is done, anyone on the
    school network could.
-4. Copy the `.env` file somewhere safe. The database and the saved tunnel token cannot be opened without it.
+4. Copy the `.env` file somewhere safe. This PC's database and the saved tunnel token cannot be opened without it. A backup can.
 
 If other devices cannot open `http://<PC address>:3000`, allow Docker Desktop through Windows Firewall for private networks.
 
@@ -34,6 +37,207 @@ After changing the code, run `start-school-server.bat` again. It rebuilds the po
 1. In the Cloudflare dashboard, create a tunnel and copy its token.
 2. Add a public hostname to the tunnel, such as `portal.yourschool.edu.in`, with the service `http://nextjs:3000`.
 3. In the portal choose **Your school's own domain**, enter the domain and token, and click **Save & switch mode**.
+
+## Backups
+
+- Every day at 3 pm the server saves the database and all uploaded files as one file in the `backups` folder. If the PC was off
+  then, it does so as soon as it is on again. The last 7 days, 5 weeks and 12 months are kept.
+- **Backups** in the portal shows the last one, makes one on request and downloads them. The super admin sees a yellow bar on
+  every screen when there has been no backup for 2 days.
+- **Download one to a pen drive every week and keep it outside the school.** The `backups` folder is on the same PC as the
+  portal. The file has no password, so keep it as safe as the paper records.
+- To save backups to another disk that is always connected, add `BACKUP_DIR=F:/school-backups` to `.env` and run
+  `start-school-server.bat`.
+
+To put a backup back, double-click `restore-backup.bat` on the server PC. It asks which one, first saves the portal as it is
+now, and leaves internet access off. On a new PC, run `start-school-server.bat` first and copy the file into the `backups`
+folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel token has to be entered again.
+
+## Staff accounts
+
+- The super admin adds teachers, accountants and other super admins under **Staff**. The portal sends no email: it shows a
+  temporary password once, to hand over in person, and asks for a new one at the first sign-in.
+- **Reset password** makes a new temporary password and signs the person out everywhere.
+- **Turn off account** closes the portal to someone who has left and keeps their past work.
+- Everyone can change their own password by clicking their name at the top.
+
+## Classes
+
+- **Classes** holds the school year, classes, sections, class teachers and subjects. Class 1 to 12 are there from the start;
+  add Nursery or KG and choose their place in the list.
+- Type several sections at once, such as `A, B, C`, and copy a subject list from one class to the next.
+- A teacher sees the students of a section when they are its class teacher or teach one of the class's subjects.
+- Something already in use, such as a section with students, cannot be deleted.
+
+## Students
+
+- The super admin and accountants add and edit students under **Students**. Only the super admin can delete a record, and only
+  while it has no attendance, marks, fees or certificates.
+- **Import from Excel** reads a CSV file, shows what it understood and adds everyone or nobody. Students whose admission
+  number is already in the portal are left as they are, so a longer version of the same list can be imported later.
+- Set an application to **Approved** and choose **Add as a student** to carry its details and photo over.
+
+## Attendance
+
+- Teachers sign in on a phone and land on **Attendance**. Everyone starts as present, so they tap only who is absent, late or
+  on leave, then save. Class teachers and teachers of the class's subjects can mark a section.
+- Teachers can correct the last 7 days. The super admin can correct any day, or clear a register taken by mistake.
+- The office sees which sections are not marked yet and who is absent, with the parent's phone number. The portal does not
+  message parents yet.
+- **Month register** shows a whole month for a section and prints on A4. A day nobody marked, such as a holiday, does not
+  count. Late counts as attended and leave does not.
+
+## Timetable
+
+- The super admin first sets the **Period times**, which are the same for every class. A gap between two periods is a break.
+- To make a class's timetable, choose a subject and tap its periods. Periods where the teacher or room is already busy with
+  another class are striped and cannot be chosen, and the database refuses a clash as well.
+- **Copy to the other days** repeats one day through the week, leaving out what would clash.
+- When a teacher leaves, **Timetable** lists the lessons that need someone new. Choose the new teacher for the subject and
+  hand over all its lessons in one step.
+- Teachers see their own week, starting with today on a phone. Any timetable prints on one A4 page.
+- A teacher in the timetable of a section can also mark its attendance.
+
+## Homework
+
+- Teachers set homework under **Homework** for a subject they teach, in one section or the whole class, with up to 5 photos or
+  PDFs. Without a due date it is shared as notes.
+- Everyone who teaches a section sees all its homework, so a class does not get too much for one day. Only the teacher who set
+  it can change it. The super admin can also delete it.
+- Homework moves to **Past** after its due date, and notes after 14 days. Parents see the homework of their
+  child's class in the same two lists.
+
+## Practice quizzes
+
+- Teachers write multiple-choice questions under **Quizzes** for a subject they teach, in one section or the whole class, and
+  mark the right answers. **Save without sharing** keeps a quiz from students until it is ready. **Copy** reuses it for another class.
+- Students answer in their own account, up to 20 times each quiz. When they finish, the portal shows the score, the right
+  answers and the explanations. The right answers are not sent to the phone before that.
+- An open quiz can be answered without a connection. The answers are kept on the phone and sent when it reaches the school again
+  with the portal open. Opening the page needs a connection.
+- The teacher sees each student's first and best score, and how many got each question right at the first try. Parents see their
+  child's scores and answers. Scores are practice and never count in report cards.
+- Once a student has answered, questions can be corrected, and all scores follow, but not added or removed.
+
+## Remarks
+
+- Teachers write remarks about the students they teach under **Remarks**. Each remark is either for the school only or shared
+  with the student and the parents, who find it on their overview. The school's own remarks never appear there.
+- Everyone who teaches the student, and the super admin, can read all of them. A remark is not edited. Its writer or the super
+  admin can delete it. The super admin finds the remarks on the student's record.
+
+## Leave
+
+- Teachers and accountants ask for leave under **Leave**: the kind, the days or half a day, and the reason. Up to 30 days back is
+  possible, for medical leave written down afterwards. They can withdraw a request until it is answered, and approved leave until
+  the day before it starts.
+- The super admin sees a notice on every screen while requests are waiting. **Staff**, **Leave** shows each request with the days
+  already approved this school year and the lessons that would have no teacher, and lists who is away in the next 14 days. A
+  decision can be changed later.
+- Sundays are not counted. The portal does not know the school's holidays.
+
+## Substitutes
+
+- **Timetable**, **Substitutes** lists the lessons of every teacher on approved leave that day. The super admin chooses a free teacher
+  for each, or presses **Suggest substitutes**, which prefers those who teach the class and have the fewest lessons, and then saves.
+- A teacher who only called in the morning is added with **Mark as away**, which records one day of approved leave.
+- A notice tells the super admin when a lesson later today has no teacher. For half a day of leave choose the lessons yourself,
+  because the portal does not know which half it is.
+- Substitutes see their lessons above every screen and under **Timetable**, and on that day they see the section like its other
+  teachers, so they can mark its attendance. Families see who comes, but not why.
+- When the leave is taken back, or the timetable changes so that a substitute no longer fits, the substitute is removed.
+
+## Parent-teacher meetings
+
+- The super admin adds a day under **Exams**, **Parent-teacher meetings**, with the hours, the minutes for each parent and the classes.
+  Every teacher of those classes then has times to book.
+- Parents find it on their overview and book one time with each teacher of their child, until the day before. They can move or
+  cancel it, and cannot be with two teachers at once. Teachers on approved leave that day cannot be booked.
+- Teachers open their times from the line above every screen. **Fill** books a parent who called or keeps a time free, and the
+  list can be printed. The super admin can do the same for every teacher.
+- Once a time is booked, the day, hours and classes are fixed. The portal does not send messages, so tell the parents yourself when a
+  time is cancelled.
+
+## Exams and report cards
+
+- The super admin adds an exam under **Exams**, which gives every subject of the chosen classes a paper. **Set papers and dates**
+  changes the maximum marks, the day and the time of each. **Pass mark and grades** holds the exam's own grades, so changing
+  them for a later exam leaves old report cards as they were.
+- The office prints admit cards for a section, two to an A4 page, once the papers have dates.
+- Teachers find their subjects on the first page of **Exams** and enter marks on a phone or a computer. **Absent** counts as zero
+  and as not passed. **Exempt** is for a student who does not take the subject, and leaves it out of the total.
+- Totals, percentages, grades and ranks are worked out by the portal. A student passes by reaching the pass mark in every subject.
+  Only those who passed are ranked, among the whole class, and equal percentages share a rank.
+- The class teacher or the super admin can write a remark for each report card, from the section's page in the exam. Without one,
+  the card has lines to write on by hand.
+- **Publish results** locks all marks and remarks, for the super admin too, and lets report cards be printed for a section or one student.
+  **Open marks again** undoes it to correct a mistake.
+- Each report card covers one exam, with the attendance of the school year up to the day it was published.
+- **Year report cards**, beside each school year, combine exams into one result. The super admin chooses which exams count and how
+  much, together 100%, and publishes the year once those exams are published. A subject's year result is the weighted average of its
+  percentages, and the whole result that of the exams' percentages. A student passes the year by reaching the pass mark in the year
+  result of every subject. An exam in which a student has no marks at all, such as before they joined, does not count for them.
+- While a year is published, the exams in it cannot be opened again. **Open the year again** comes first.
+
+## Fees
+
+- The super admin sets what each class pays under **Fees**, **Fee amounts**: every month, every 3 months or once a year. A fee can
+  be for chosen students only, such as the bus.
+- Once a month, **Make bills** adds the bills for everyone. Doing it again adds only what is missing. A quarterly or yearly fee
+  that began in an earlier month has to be ticked on purpose, so that nobody is billed for what they paid on paper.
+- To take a payment, find the student, tick the bills and enter the amount received. A part payment goes to the oldest bill
+  first. The receipt opens as a PDF with a copy for the parent and one for the school.
+- Receipt numbers have no gaps. Nobody can edit or delete a receipt. The super admin can cancel one, which keeps it on record.
+- Only the super admin gives discounts, removes bills and sets a student's own amount.
+- **Collection** shows what was taken on any days, by cash, UPI and bank transfer, and by who took it.
+- Enter dues from before the portal with **Add a charge** in the student's fee account.
+
+## ID cards and certificates
+
+- **Students**, **ID cards** prints a section, ten cards to an A4 page at bank card size. Tick only the students who need one.
+  The QR code holds the admission number.
+- To make a transfer, bonafide or character certificate, open the student's record. The portal fills in what it knows, and
+  anything left empty on a transfer certificate prints as a blank line.
+- A transfer certificate marks the student as having left. It warns about unpaid fees but does not stop.
+- Each kind has its own numbers, starting again every year, such as TC/2027/001. A certificate keeps the details it was
+  given with. Only the super admin can cancel one, which keeps it on record and puts a transferred student back.
+- Add the school's logo and affiliation number under **Website**, **Edit school details**.
+- All PDFs, receipts included, use a Latin typeface. Names in other scripts do not print correctly on them.
+
+## Parent accounts
+
+- The office opens a student and uses **Add a parent**. The parent signs in with their mobile number and a temporary password,
+  which is shown once and replaced at the first sign-in. No email is needed.
+- For brothers and sisters, add the same mobile number to each student. The parent keeps one account and switches between them.
+- For a whole section, use **Students > Sign-in accounts**. It makes an account from the name and phone number on each record
+  and prints a slip for every parent. The passwords are shown once, so print before leaving the page; **New slips** replaces
+  lost ones for parents who have not signed in yet. Students without a number, or whose number is given under two names, are
+  listed to correct first.
+- **New password** replaces a forgotten one. **Remove** closes that student to the parent at once, and deletes the account when
+  no other student is left on it. For a new mobile number, remove the parent and add them again.
+- Parents see homework, attendance, the timetable, unpaid fees with receipts, and results with the report card once they are
+  published. They change nothing. Away from the school's network they need the internet gateway to be on.
+
+## Student accounts
+
+- **Students > Sign-in accounts**, **Students** makes an account for everyone in a section, with slips as for parents. For one
+  student, use **Let the student sign in** on their record. Choose the classes that are old enough.
+- Students sign in with their admission number. Capitals make no difference. If the number is corrected on the record, they
+  sign in with the new one.
+- They see homework, attendance, the timetable, published results and their ID card, but no fees, and answer practice
+  quizzes. They change nothing else.
+
+## Website and admissions
+
+- The home page is public. Staff, parents and students use **Sign in** at the top right.
+- **Website** in the admin screens holds notices, events, photo albums, the home page photo and the school's details.
+  Turn off **Show on the website** to keep something as a draft.
+- Photos are scaled down in the browser before they are sent, which also removes their GPS position.
+- Applications from the website arrive under **Admissions**, where the super admin and accountants can open the documents,
+  set a status and keep a private note. Only the super admin can delete one.
+- From the internet, one connection can send 5 applications an hour and the school accepts 300 a day. The school network
+  has no limit, so the office can enter walk-in applications on the same form.
+- To stop taking applications, open **Edit school details** and turn off **Accept admission applications online**.
 
 ## How it fits together
 

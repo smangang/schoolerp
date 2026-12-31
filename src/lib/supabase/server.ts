@@ -25,9 +25,17 @@ export async function createClient() {
   })
 }
 
-/** Bypasses row-level security. Only for first-run setup. */
+/** Bypasses row-level security. Only for first-run setup, the public admission form and sign-in accounts. */
 export function createServiceClient() {
   return createSupabaseClient(supabaseUrl(), process.env.SUPABASE_SERVICE_ROLE_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
+}
+
+/** Checks a password without touching anyone's session on this device. */
+export async function isPassword(email: string, password: string): Promise<boolean> {
+  const client = createSupabaseClient(supabaseUrl(), anonKey(), { auth: { persistSession: false, autoRefreshToken: false } })
+  const { error } = await client.auth.signInWithPassword({ email, password })
+  if (!error) await client.auth.signOut({ scope: 'local' })
+  return !error
 }

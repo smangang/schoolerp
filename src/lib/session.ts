@@ -11,10 +11,13 @@ export const getSession = cache(async () => {
   if (!data.user) return null
   const { data: profile } = await supabase
     .from('profiles')
-    .select('full_name, role, is_active')
+    .select('full_name, role, is_active, must_change_password')
     .eq('id', data.user.id)
     .maybeSingle()
   return {
+    id: data.user.id,
+    email: data.user.email ?? '',
+    mustChangePassword: profile?.must_change_password === true,
     name: (profile?.full_name as string | undefined) ?? data.user.email ?? '',
     role: profile?.is_active ? (profile.role as AppRole) : null,
   }

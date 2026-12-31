@@ -1,7 +1,8 @@
 'use client'
-import { Check, Copy, Globe, House, RefreshCw } from 'lucide-react'
+import { Globe, House, RefreshCw } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
+import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -308,35 +309,4 @@ function ShareCode({ state }: { state: GatewayState }) {
       )}
     </section>
   )
-}
-
-function CopyButton({ text }: { text: string }) {
-  const [result, setResult] = useState<'copied' | 'failed' | null>(null)
-
-  async function copy() {
-    setResult((await copyText(text)) ? 'copied' : 'failed')
-    setTimeout(() => setResult(null), 2500)
-  }
-
-  return (
-    <Button variant="outline" size="sm" onClick={copy} aria-live="polite">
-      {result === 'copied' ? <Check aria-hidden /> : <Copy aria-hidden />}
-      {result === 'copied' ? 'Copied' : result === 'failed' ? 'Copy it by hand' : 'Copy link'}
-    </Button>
-  )
-}
-
-async function copyText(text: string): Promise<boolean> {
-  // Browsers offer the clipboard API only on https and localhost, not on http://192.168.x.x.
-  if (navigator.clipboard) {
-    return navigator.clipboard.writeText(text).then(() => true, () => false)
-  }
-  const field = document.createElement('textarea')
-  field.value = text
-  field.style.position = 'fixed'
-  document.body.append(field)
-  field.select()
-  const copied = document.execCommand('copy')
-  field.remove()
-  return copied
 }

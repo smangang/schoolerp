@@ -2,6 +2,7 @@
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { isExternalRequest } from '@/lib/network'
+import { passwordFits } from '@/lib/staff'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 
 export interface SetupState {
@@ -17,7 +18,7 @@ export async function createSuperAdmin(_: SetupState, form: FormData): Promise<S
 
   if (isExternalRequest(await headers())) return fail('Set up the school from a computer on the school network.')
   if (!values.school || !values.name || !values.email) return fail('Fill in every field.')
-  if (password.length < 10) return fail('Use at least 10 characters for the password.')
+  if (!passwordFits(password)) return fail('Use 10 to 72 characters for the password.')
 
   const service = createServiceClient()
   const { data: needsSetup } = await service.rpc('needs_setup')
@@ -40,5 +41,5 @@ export async function createSuperAdmin(_: SetupState, form: FormData): Promise<S
   const { error: signInError } = await supabase.auth.signInWithPassword({ email: values.email, password })
   if (signInError) redirect('/login')
   await supabase.from('system_settings').update({ school_name: values.school }).not('id', 'is', null)
-  redirect('/admin/settings/internet')
+  redirect('/admin/website/details')
 }
