@@ -3,7 +3,7 @@
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
-staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, teachers' remarks, staff leave, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
+staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, teachers' remarks, staff leave, parent-teacher meetings, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
 receipts, ID cards and certificates).
 Daily backups are here early, from phase 5.
 
@@ -135,6 +135,17 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
   already approved this school year and the lessons that would have no teacher, and lists who is away in the next 14 days. A
   decision can be changed later.
 - Sundays are not counted. The portal does not know the school's holidays, and it does not find a substitute teacher.
+
+## Parent-teacher meetings
+
+- The super admin adds a day under **Exams**, **Parent-teacher meetings**, with the hours, the minutes for each parent and the classes.
+  Every teacher of those classes then has times to book.
+- Parents find it on their overview and book one time with each teacher of their child, until the day before. They can move or
+  cancel it, and cannot be with two teachers at once. Teachers on approved leave that day cannot be booked.
+- Teachers open their times from the line above every screen. **Fill** books a parent who called or keeps a time free, and the
+  list can be printed. The super admin can do the same for every teacher.
+- Once a time is booked, the day, hours and classes are fixed. The portal does not send messages, so tell the parents yourself when a
+  time is cancelled.
 
 ## Exams and report cards
 

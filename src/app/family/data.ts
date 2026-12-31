@@ -57,6 +57,26 @@ export async function getRemarks(student: string): Promise<ChildRemark[]> {
   return data as ChildRemark[]
 }
 
+export interface ChildMeeting {
+  id: string
+  title: string
+  note: string | null
+  held_on: string
+  starts: string
+  ends: string
+  slot_minutes: number
+  open: boolean
+  busy: string[]
+  teachers: { id: string; full_name: string; subjects: string; away: boolean; taken: string[]; booked: string | null }[]
+}
+
+/** The coming parent-teacher meetings of a child, for the parents. */
+export async function getMeetings(student: string): Promise<ChildMeeting[]> {
+  const { data, error } = await (await createClient()).rpc('family_meetings', { target_student: student })
+  if (error) throw new Error(`Reading a child's meetings failed: ${error.message}`)
+  return data as ChildMeeting[]
+}
+
 export interface ChildBill { id: string; title: string; frequency: 'Monthly' | 'Quarterly' | 'Annual' | null; month_year: string | null; amount_paid: number; balance: number; due_date: string }
 
 /** What is still to pay, oldest first. */

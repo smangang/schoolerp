@@ -21,7 +21,12 @@ export default async function ExamsPage() {
     <main className="mx-auto max-w-5xl px-4 pb-16 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-4 pt-8 pb-6">
         <h1 className="text-3xl font-bold">Exams</h1>
-        {admin && <Link href="/exams/new" className={buttonVariants()}>Add an exam</Link>}
+        {(admin || teacher) && (
+          <div className="flex flex-wrap gap-3">
+            <Link href="/meetings" className={buttonVariants({ variant: 'outline' })}>Parent-teacher meetings</Link>
+            {admin && <Link href="/exams/new" className={buttonVariants()}>Add an exam</Link>}
+          </div>
+        )}
       </div>
       {work.map(({ exam, sheets }) => (
         <section key={exam.id} aria-label={`Marks for ${exam.name}`} className="mb-10 max-w-3xl">

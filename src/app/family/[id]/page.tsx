@@ -3,12 +3,12 @@ import Link from 'next/link'
 import { getYearAttendance } from '@/app/admin/students/[id]/attendance-summary'
 import { attended, ATTENDANCE_LABEL, type AttendanceStatus } from '@/lib/attendance'
 import { formatDate, today } from '@/lib/dates'
-import { outcome, paperName, percent } from '@/lib/exams'
+import { clock, outcome, paperName, percent } from '@/lib/exams'
 import { money, sum } from '@/lib/fees'
 import { dueLabel } from '@/lib/homework'
 import { getSession } from '@/lib/session'
 import { STUDENT_STATUS_LABEL } from '@/lib/students'
-import { className, getChild, getChildExams, getChildResult, getRemarks, getUnpaid } from '../data'
+import { className, getChild, getChildExams, getChildResult, getMeetings, getRemarks, getUnpaid } from '../data'
 import { getChildHomework } from '../homework-list'
 import { getChildQuizzes } from '../quiz-data'
 
@@ -34,8 +34,8 @@ export default async function ChildPage({ params }: { params: Promise<{ id: stri
   const here = child.status === 'Active'
   // Fees are between the school and the parents.
   const parent = (await getSession())?.role === 'parent'
-  const [year, bills, exams, homework, quizzes, remarks] = await Promise.all([
-    getYearAttendance(child.id), parent ? getUnpaid(child.id) : [], getChildExams(child.id), here ? getChildHomework(child, { size: SHOWN }) : null, here ? getChildQuizzes(child) : null, getRemarks(child.id),
+  const [year, bills, exams, homework, quizzes, remarks, meetings] = await Promise.all([
+    getYearAttendance(child.id), parent ? getUnpaid(child.id) : [], getChildExams(child.id), here ? getChildHomework(child, { size: SHOWN }) : null, here ? getChildQuizzes(child) : null, getRemarks(child.id), parent ? getMeetings(child.id) : [],
   ])
   const latest = exams[0]
   const result = latest && (await getChildResult(latest.id, child.id))
@@ -63,6 +63,15 @@ export default async function ChildPage({ params }: { params: Promise<{ id: stri
         </div>
       </div>
       <div className="mt-3">
+        {meetings.map((meeting) => {
+          const booked = meeting.teachers.filter((teacher) => teacher.booked).sort((a, b) => a.booked!.localeCompare(b.booked!))
+          return (
+            <Part key={meeting.id} title={meeting.title} href={`${base}/meetings`} more={meeting.open && !booked.length ? 'Book a time' : 'Open times'}>
+              <p>{formatDate(meeting.held_on)}, {clock(meeting.starts)} to {clock(meeting.ends)}</p>
+              {booked.length > 0 && <p className="font-semibold break-words">{booked.map(({ booked, full_name }) => `${clock(booked!)} ${full_name}`).join(', ')}</p>}
+            </Part>
+          )
+        })}
         {homework && (
           <Part title="Homework" href={`${base}/homework`} more={homework.count > homework.rows.length ? `See all ${homework.count}` : 'Open homework'}>
             {homework.rows.length ? (
