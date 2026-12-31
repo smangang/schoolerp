@@ -1,37 +1,27 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { ExcelLink } from '@/components/excel-link'
 import { PrintButton } from '@/components/print-button'
 import { Totals } from '@/components/totals'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { formatDate, isDate, today } from '@/lib/dates'
-import { expenseNo, PAID_BY_LABEL, type ExpenseText } from '@/lib/expenses'
+import { formatDate, today } from '@/lib/dates'
+import { readDays } from '@/lib/day-range'
+import { expenseNo, PAID_BY_LABEL } from '@/lib/expenses'
 import { money, sum } from '@/lib/fees'
-import { createClient } from '@/lib/supabase/server'
+import { getExpenses, type ListedExpense as Row } from './data'
 
 export const metadata: Metadata = { title: 'Expenses' }
-const MAX_DAYS = 366
 /** Left out on phones, where the amount has to fit. The day and the kind stand under the name there. */
 const WIDE = 'hidden px-3 py-2 sm:table-cell print:table-cell'
-
-interface Row extends ExpenseText { expense_no: number; bills: number; removed: boolean }
 
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams
   const now = today()
-  const day = (key: string, otherwise: string) => (typeof params[key] === 'string' && isDate(params[key] as string) ? (params[key] as string) : otherwise)
-  const from = day('from', `${now.slice(0, 7)}-01`)
-  const to = day('to', from > now ? from : now)
+  const { from, to, problem } = readDays((key) => params[key], `${now.slice(0, 7)}-01`)
   const kind = typeof params.kind === 'string' ? params.kind : ''
-  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1
-  const problem = days < 1 ? 'The first day is after the last one.' : days > MAX_DAYS ? 'Choose at most one year.' : null
-  let all: Row[] = []
-  if (!problem) {
-    const { data, error } = await (await createClient()).rpc('expense_list', { from_day: from, to_day: to })
-    if (error) throw new Error(`Reading the expenses failed: ${error.message}`)
-    all = data
-  }
+  const all: Row[] = problem ? [] : await getExpenses(from, to)
   const kinds = [...new Set(all.map(({ category }) => category))].sort((a, b) => a.localeCompare(b))
   // Kept in the list when the new days have none of it, so that the filter is never on unseen.
   if (kind && !kinds.includes(kind)) kinds.push(kind)
@@ -45,7 +35,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
       <div className="mt-3 mb-5 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-bold">Expenses</h1>
         <div className="flex flex-wrap gap-3 print:hidden">
-          {valid.length > 0 && <PrintButton />}
+          {rows.length > 0 && <><ExcelLink href="/fees/expenses/excel" filters={{ from, to, kind }} /><PrintButton /></>}
           <Link href="/fees/expenses/months" className={buttonVariants({ variant: 'outline' })}>Fees against expenses</Link>
           <Link href="/fees/expenses/new" className={buttonVariants()}>Add an expense</Link>
         </div>

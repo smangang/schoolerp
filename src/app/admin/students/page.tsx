@@ -1,13 +1,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { ExcelLink } from '@/components/excel-link'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { isUuid } from '@/lib/admission-form'
 import { getClassOptions } from '@/lib/class-options'
-import { searchFilter } from '@/lib/search'
 import { STUDENT_STATUS_LABEL, STUDENT_STATUSES } from '@/lib/students'
 import { createClient } from '@/lib/supabase/server'
+import { readStudentFilters, studentsQuery } from './list'
 
 export const metadata: Metadata = { title: 'Students' }
 const PAGE_SIZE = 50
@@ -26,24 +26,11 @@ interface Row {
 export default async function StudentsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams
   const one = (key: string) => (typeof params[key] === 'string' ? (params[key] as string) : '')
-  const status = STUDENT_STATUSES.find((known) => known === one('status')) ?? 'Active'
-  const search = one('q').trim().slice(0, 100)
-  const place = one('place')
-  const [classId, sectionId = ''] = place.split('|')
+  const filters = readStudentFilters(one)
+  const { status, search, place } = filters
   const page = Math.min(Math.max(1, Math.trunc(Number(one('page'))) || 1), 10_000)
 
-  let query = (await createClient())
-    .from('students')
-    .select('id, full_name, admission_no, roll_no, guardian_name, guardian_phone, classes!inner(name, sort_order), sections(section_name)', { count: 'exact' })
-    .eq('status', status)
-    // Ordering by a class needs its column in the list above.
-    .order('classes(sort_order)').order('sections(section_name)').order('roll_no').order('full_name').order('id')
-    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
-  if (isUuid(classId)) query = query.eq('class_id', classId)
-  if (sectionId === 'none') query = query.is('section_id', null)
-  else if (isUuid(sectionId)) query = query.eq('section_id', sectionId)
-  const filter = searchFilter(['full_name', 'admission_no', 'guardian_name', 'guardian_phone'], search)
-  if (filter) query = query.or(filter)
+  const query = studentsQuery(await createClient(), 'id, full_name, admission_no, roll_no, guardian_name, guardian_phone, classes!inner(name, sort_order), sections(section_name)', filters, (page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
   const [classes, { data, count, error }] = await Promise.all([getClassOptions(), query.returns<Row[]>()])
   // Asking for a page past the end is an error to PostgREST and an empty list to people.
   if (error && error.code !== 'PGRST103') throw new Error(`Reading students failed: ${error.message}`)
@@ -85,7 +72,10 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
 
       {rows.length ? (
         <>
-          <p className="mb-2 text-muted-foreground">{count === 1 ? '1 student' : `${count} students`}</p>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-muted-foreground">{count === 1 ? '1 student' : `${count} students`}</p>
+            <ExcelLink href="/admin/students/excel" filters={{ q: search, place, status }} />
+          </div>
           <ul className="divide-y rounded-lg border bg-card">
             {rows.map((row) => (
               <li key={row.id}>
