@@ -6,6 +6,8 @@ const supabase = process.env.INTERNAL_SUPABASE_URL ?? 'http://supabase-kong:8000
 const nextConfig: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  // The PDF library loads these by a name made at run time, so the build does not see that it needs them.
+  outputFileTracingIncludes: { '/fees/receipts/**': ['./node_modules/pdfkit/js/standard-fonts/**'] },
   experimental: {
     // Middleware runs in front of /supabase, and would otherwise cut uploads off
     // at 10 MB. Matches FILE_SIZE_LIMIT in docker-compose.yml, plus form overhead.

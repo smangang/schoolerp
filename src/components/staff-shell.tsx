@@ -9,12 +9,13 @@ import { StaffNav } from './staff-nav'
 const LINKS: { href: string; label: string; roles: AppRole[] }[] = [
   { href: '/admin/admissions', label: 'Admissions', roles: ['super_admin', 'accountant'] },
   { href: '/admin/students', label: 'Students', roles: ['super_admin', 'accountant'] },
+  { href: '/fees', label: 'Fees', roles: ['super_admin', 'accountant'] },
   { href: '/attendance', label: 'Attendance', roles: ['super_admin', 'accountant', 'teacher'] },
   { href: '/timetable', label: 'Timetable', roles: ['super_admin', 'accountant', 'teacher'] },
   { href: '/admin/classes', label: 'Classes', roles: ['super_admin'] },
   { href: '/admin/website', label: 'Website', roles: ['super_admin'] },
   { href: '/admin/staff', label: 'Staff', roles: ['super_admin'] },
-  { href: '/admin/settings/internet', label: 'Internet gateway', roles: ['super_admin'] },
+  { href: '/admin/settings/internet', label: 'Internet', roles: ['super_admin'] },
   { href: '/admin/settings/backups', label: 'Backups', roles: ['super_admin'] },
 ]
 

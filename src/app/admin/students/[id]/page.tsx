@@ -7,6 +7,7 @@ import { today } from '@/lib/dates'
 import { getSession } from '@/lib/session'
 import type { StudentInput, StudentStatus } from '@/lib/students'
 import { createClient } from '@/lib/supabase/server'
+import { FeeSummary } from './fee-summary'
 import { AttendanceSummary } from './attendance-summary'
 import { EditStudent } from './edit-student'
 
@@ -30,6 +31,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
       <Link href="/admin/students" className="text-primary underline underline-offset-4">All students</Link>
       <h1 className="mt-3 mb-6 text-3xl font-bold break-words">{data.full_name}</h1>
       <EditStudent student={data} classes={classes} latestBirthDate={today()} canDelete={session?.role === 'super_admin'}>
+        <FeeSummary studentId={id} />
         <AttendanceSummary studentId={id} />
       </EditStudent>
     </main>

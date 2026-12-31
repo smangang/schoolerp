@@ -55,6 +55,17 @@ begin
   raise exception 'FAIL %: was allowed', label;
 end $$;
 
+-- Passes when the function says there is no such record.
+create function pg_temp.check_missing(label text, statement text) returns void language plpgsql as $$
+begin
+  begin
+    execute statement;
+  exception when no_data_found then
+    raise notice 'ok   % (refused)', label; return;
+  end;
+  raise exception 'FAIL %: was allowed', label;
+end $$;
+
 -- People: 1 admin, 2 accountant, 3 teacher of 1-A, 4 teacher of 2-A, 5 parent, 6 student, 7 deactivated admin
 insert into auth.users (id, email)
   select ('00000000-0000-0000-0000-00000000000' || n)::uuid, 'u' || n || '@test.local' from generate_series(1, 7) n;
@@ -80,8 +91,8 @@ insert into student_parents values ('00000000-0000-0000-0000-000000000005', '500
 insert into exams (id, academic_year_id, name, term) values ('60000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Unit test', '1');
 insert into fee_structures (id, academic_year_id, class_id, fee_head, amount, frequency, due_day) values
   ('70000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Tuition', 500, 'Monthly', 10);
-insert into fee_invoices (id, student_id, fee_structure_id, month_year, amount_due) values
-  ('80000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '70000000-0000-0000-0000-000000000001', '2026-12', 500);
+insert into fee_invoices (id, student_id, fee_structure_id, title, frequency, month_year, amount_due, due_date) values
+  ('80000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '70000000-0000-0000-0000-000000000001', 'Tuition', 'Monthly', '2026-12', 500, '2026-12-10');
 insert into admissions (id, applicant_name, parent_name, phone) values ('90000000-0000-0000-0000-000000000001', 'A', 'B', '9876543210');
 insert into cms_content (type, title, slug, is_public, published_at) values
   ('Notice', 'Live', 't-live', true, now()), ('Notice', 'Draft', 't-draft', false, null), ('Notice', 'Later', 't-later', true, now() + interval '1 day');
@@ -122,6 +133,9 @@ select pg_temp.check_refused('visitor asks for the latest number', 'select lates
 select pg_temp.check_refused('visitor reads attendance', 'select * from attendance_overview(current_date)');
 select pg_temp.check_refused('visitor asks for a backup', 'select request_backup()');
 select pg_temp.check_refused('visitor reads a timetable', $$select * from timetable_week('30000000-0000-0000-0000-000000000001', null)$$);
+select pg_temp.check_refused('visitor reads dues', 'select * from fee_accounts');
+select pg_temp.check_refused('visitor reads the collection', 'select fee_collection(current_date, current_date)');
+select pg_temp.check_refused('visitor makes bills', $$select make_bills('2026-12-01', null, '[]')$$);
 select pg_temp.check_refused('visitor lists staff', 'select * from staff_accounts()');
 select pg_temp.check_refused('visitor makes a super admin', $$select create_first_super_admin('00000000-0000-0000-0000-000000000006', 'x')$$);
 
@@ -181,9 +195,29 @@ select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
 select pg_temp.check_count('clerk cannot see settings', 'select id from system_settings', 0);
 select pg_temp.check_refused('clerk turns access on', 'update system_settings set online_access_enabled = true');
 select pg_temp.check_count('clerk sees all students', $$select * from students where admission_no like 'T-%'$$, 2);
-select pg_temp.check_allowed('clerk takes a cash payment', $$insert into transactions (invoice_id, amount_paid, payment_mode) values ('80000000-0000-0000-0000-000000000001', 500, 'Cash')$$);
+select pg_temp.check_count('clerk takes a cash payment', $$select 1 where collect_fees('a0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '[{"bill":"80000000-0000-0000-0000-000000000001","amount":200}]', 'Cash', null) > 0$$, 1);
+select collect_fees('a0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '[{"bill":"80000000-0000-0000-0000-000000000001","amount":200}]', 'Cash', null);
+select pg_temp.check_count('sent twice, taken once', $$select 1 from fee_invoices where id = '80000000-0000-0000-0000-000000000001' and amount_paid = 200 and balance = 300$$, 1);
+select pg_temp.check_refused('clerk takes more than is owed', $$select collect_fees('a0000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000001', '[{"bill":"80000000-0000-0000-0000-000000000001","amount":300.01}]', 'Cash', null)$$);
+select pg_temp.check_refused('clerk takes a negative amount', $$select collect_fees('a0000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000001', '[{"bill":"80000000-0000-0000-0000-000000000001","amount":-5}]', 'Cash', null)$$);
+select pg_temp.check_clash('one bill twice on a receipt', $$select collect_fees('a0000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000001', '[{"bill":"80000000-0000-0000-0000-000000000001","amount":5},{"bill":"80000000-0000-0000-0000-000000000001","amount":5}]', 'Cash', null)$$);
+select pg_temp.check_missing('bill of another student', $$select collect_fees('a0000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000002', '[{"bill":"80000000-0000-0000-0000-000000000001","amount":5}]', 'Cash', null)$$);
+select pg_temp.check_refused('clerk fakes an online payment', $$select collect_fees('a0000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000001', '[{"bill":"80000000-0000-0000-0000-000000000001","amount":5}]', 'Razorpay', 'x')$$);
+select pg_temp.check_count('refused payments leave no receipt', $$select 1 from receipts where student_id = '50000000-0000-0000-0000-000000000001'$$, 1);
+select pg_temp.check_count('dues show the balance', $$select 1 from fee_accounts where admission_no = 'T-1' and balance = 300$$, 1);
 select pg_temp.check_refused('clerk edits a payment', 'update transactions set amount_paid = 1');
 select pg_temp.check_refused('clerk deletes a payment', 'delete from transactions');
+select pg_temp.check_refused('clerk edits a receipt', 'update receipts set total = 1');
+select pg_temp.check_refused('clerk deletes a receipt', 'delete from receipts');
+select pg_temp.check_refused('clerk cancels a receipt', $$select cancel_receipt((select max(receipt_no) from receipts), 'x')$$);
+select pg_temp.check_refused('clerk rewrites a bill', 'update fee_invoices set amount_due = 1');
+select pg_temp.check_refused('clerk gives a discount', $$select set_discount('80000000-0000-0000-0000-000000000001', 5, 'x')$$);
+select pg_temp.check_refused('clerk removes a bill', $$select remove_bill('80000000-0000-0000-0000-000000000001')$$);
+select pg_temp.check_refused('clerk sets a student''s own fee', $$insert into student_fees values ('50000000-0000-0000-0000-000000000001', '70000000-0000-0000-0000-000000000001', 0)$$);
+select pg_temp.check_count('nobody is billed twice', $$select 1 where make_bills('2026-12-01', '50000000-0000-0000-0000-000000000001', '[{"title":"Tuition","frequency":"Monthly"}]') = 0$$, 1);
+select pg_temp.check_count('clerk makes next month''s bill', $$select 1 where make_bills('2027-01-15', '50000000-0000-0000-0000-000000000001', '[{"title":"tuition","frequency":"Monthly"}]') = 1$$, 1);
+select pg_temp.check_count('no bills outside the school year', $$select * from preview_bills('2027-04-01', null)$$, 0);
+select pg_temp.check_allowed('clerk adds a charge', $$select add_charge('50000000-0000-0000-0000-000000000002', 'Old dues', 100, '2026-12-01')$$);
 select pg_temp.check_refused('clerk promotes themself', $$update profiles set role = 'super_admin' where id = '00000000-0000-0000-0000-000000000002'$$);
 select pg_temp.check_refused('clerk changes fee structure', 'update fee_structures set amount = 1');
 select pg_temp.check_allowed('clerk adds a student', $$insert into students (full_name, admission_no, class_id, guardian_phone) values ('N', 'T-3', '20000000-0000-0000-0000-000000000002', '98765 43210')$$);
@@ -224,6 +258,8 @@ select pg_temp.check_refused('teacher deletes a mark', 'delete from attendance')
 select pg_temp.check_count('teacher overview shows own sections', $$select * from attendance_overview(app.school_today()) where class_name in ('T1', 'T2')$$, 1);
 select pg_temp.check_allowed('teacher enters marks', $$insert into exam_marks values ('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 40, 50)$$);
 select pg_temp.check_count('teacher cannot see fees', 'select * from fee_invoices', 0);
+select pg_temp.check_count('teacher cannot see dues', 'select * from fee_accounts', 0);
+select pg_temp.check_refused('teacher takes a payment', $$select collect_fees('a0000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000001', '[{"bill":"80000000-0000-0000-0000-000000000001","amount":5}]', 'Cash', null)$$);
 select pg_temp.check_count('teacher cannot see admissions', 'select * from admissions', 0);
 select pg_temp.check_refused('teacher edits a student', $$update students set guardian_phone = null$$);
 select pg_temp.check_count('teacher sees names in any timetable', $$select * from timetable_week('30000000-0000-0000-0000-000000000002', null) where teacher = 'Teacher Two'$$, 1);
@@ -248,12 +284,27 @@ select pg_temp.check_count('parent cannot use the staff timetable', $$select * f
 select pg_temp.check_count('parent sees child attendance', 'select * from attendance', 1);
 select pg_temp.check_refused('parent changes attendance', $$update attendance set status = 'Present'$$);
 select pg_temp.check_refused('parent marks attendance', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() - 1)$$);
-select pg_temp.check_count('parent sees invoice', 'select * from fee_invoices', 1);
-select pg_temp.check_count('parent sees receipt', 'select * from transactions', 1);
+select pg_temp.check_count('parent sees invoice', 'select * from fee_invoices', 2);
+select pg_temp.check_count('parent sees receipt', 'select * from receipts r join transactions t on t.receipt_id = r.id', 1);
 select pg_temp.check_count('marks hidden before publishing', 'select * from exam_marks', 0);
-select pg_temp.check_refused('parent marks invoice paid', $$update fee_invoices set status = 'Paid'$$);
-select pg_temp.check_refused('parent records a payment', $$insert into transactions (invoice_id, amount_paid, payment_mode) values ('80000000-0000-0000-0000-000000000001', 1, 'Cash')$$);
+select pg_temp.check_refused('parent marks invoice paid', $$update fee_invoices set amount_paid = amount_due$$);
+select pg_temp.check_refused('parent records a payment', $$select collect_fees('a0000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000001', '[{"bill":"80000000-0000-0000-0000-000000000001","amount":5}]', 'Cash', null)$$);
 select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_refused('admin discounts below what is paid', $$select set_discount('80000000-0000-0000-0000-000000000001', 301, 'x')$$);
+select pg_temp.check_allowed('admin gives a discount', $$select set_discount('80000000-0000-0000-0000-000000000001', 300, 'Sibling')$$);
+select pg_temp.check_clash('removing a bill with a receipt', $$select remove_bill('80000000-0000-0000-0000-000000000001')$$);
+select pg_temp.check_allowed('admin cancels a receipt', $$select cancel_receipt((select receipt_no from receipts where id = 'a0000000-0000-0000-0000-000000000001'), 'Wrong student')$$);
+select pg_temp.check_missing('cancelling twice', $$select cancel_receipt((select receipt_no from receipts where id = 'a0000000-0000-0000-0000-000000000001'), 'x')$$);
+select pg_temp.check_count('the bill is owed again', $$select 1 from fee_invoices where id = '80000000-0000-0000-0000-000000000001' and amount_paid = 0 and balance = 200$$, 1);
+insert into fee_structures (id, academic_year_id, class_id, fee_head, amount, frequency, due_day, optional) values
+  ('70000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Exam', 50, 'Quarterly', 10, false),
+  ('70000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Bus', 300, 'Monthly', 10, true);
+select pg_temp.check_count('a quarter starts with the school year', $$select 1 from preview_bills('2027-02-01', null) where title = 'Exam' and starts = '2027-01-01'$$, 1);
+select pg_temp.check_count('a chosen fee is not for everyone', $$select 1 from preview_bills('2027-02-01', null) where title = 'Bus'$$, 0);
+insert into student_fees values ('50000000-0000-0000-0000-000000000001', '70000000-0000-0000-0000-000000000003', 250), ('50000000-0000-0000-0000-000000000001', '70000000-0000-0000-0000-000000000001', 0);
+select pg_temp.check_count('a student''s own amount is used', $$select 1 from preview_bills('2027-02-01', '50000000-0000-0000-0000-000000000001') where title = 'Bus' and total = 250$$, 1);
+select pg_temp.check_count('zero means no bill', $$select 1 from preview_bills('2027-02-01', null) where title = 'Tuition'$$, 0);
+select pg_temp.check_count('receipts and bills agree', $$select 1 from fee_invoices i where amount_paid <> coalesce((select sum(t.amount_paid) from transactions t join receipts r on r.id = t.receipt_id where t.invoice_id = i.id and r.cancelled_at is null), 0)$$, 0);
 select pg_temp.check_allowed('admin publishes results', 'update exams set results_published = true');
 select pg_temp.check_allowed('admin marks an old day', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() - 60)$$);
 select pg_temp.check_refused('admin marks tomorrow', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() + 1)$$);

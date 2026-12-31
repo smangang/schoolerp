@@ -3,7 +3,8 @@
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
-staff accounts, class setup, student records, attendance and the timetable from phase 3. Daily backups are here early, from phase 5.
+staff accounts, class setup, student records, attendance and the timetable from phase 3, and fees with printed receipts from phase 4.
+Daily backups are here early, from phase 5.
 
 ## Set up on Windows
 
@@ -95,6 +96,20 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
   hand over all its lessons in one step.
 - Teachers see their own week, starting with today on a phone. Any timetable prints on one A4 page.
 - A teacher in the timetable of a section can also mark its attendance.
+
+## Fees
+
+- The super admin sets what each class pays under **Fees**, **Fee amounts**: every month, every 3 months or once a year. A fee can
+  be for chosen students only, such as the bus.
+- Once a month, **Make bills** adds the bills for everyone. Doing it again adds only what is missing. A quarterly or yearly fee
+  that began in an earlier month has to be ticked on purpose, so that nobody is billed for what they paid on paper.
+- To take a payment, find the student, tick the bills and enter the amount received. A part payment goes to the oldest bill
+  first. The receipt opens as a PDF with a copy for the parent and one for the school.
+- Receipt numbers have no gaps. Nobody can edit or delete a receipt. The super admin can cancel one, which keeps it on record.
+- Only the super admin gives discounts, removes bills and sets a student's own amount.
+- **Collection** shows what was taken on any days, by cash, UPI and bank transfer, and by who took it.
+- Enter dues from before the portal with **Add a charge** in the student's fee account.
+- The PDFs use a Latin typeface, so names in other scripts do not print correctly on them.
 
 ## Website and admissions
 
