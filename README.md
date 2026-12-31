@@ -90,6 +90,20 @@ whether or not internet access to the portal is on, as long as the server PC has
 - A teacher sees the students of a section when they are its class teacher or teach one of the class's subjects.
 - Something already in use, such as a section with students, cannot be deleted.
 
+### The next school year
+
+- Add the next year under **Classes**, **School years**, and plan it under **Next school year**. Only the super admin can do this.
+  Nothing happens to the classes until the year is started, so the plan can be made over several weeks.
+- Usually a section goes one class up into the section of the same name, and the last class leaves the school. The super admin can
+  choose something else for a section, or for single students who stay, leave or change section.
+- **Check first** lists what is better finished before: exams and year report cards that are not published, regular bills that were
+  not made, and students added in the last 60 days, who may have been admitted for the new year and must not go up.
+- **Move everyone and start** moves all students, gives out roll numbers and changes the school year in one step. It needs a backup
+  from the last day. Those who leave get the status **Passed out** and keep their records.
+- The move can be undone for 14 days, as long as no attendance is marked, no regular bills are made and no exam is added in the new year.
+- Old marks, report cards and registers stay with the class and section where they were made. Class teachers, subjects and the
+  timetable stay as they are. Copy the fees under **Fee amounts**, and choose the students for optional fees again.
+
 ## Students
 
 - The super admin and accountants add and edit students under **Students**. Only the super admin can delete a record, and only

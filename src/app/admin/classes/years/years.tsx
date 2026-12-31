@@ -1,7 +1,8 @@
 'use client'
+import Link from 'next/link'
 import { Field } from '@/components/field'
 import { Message } from '@/components/message'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAction } from '@/lib/use-action'
 import { deleteYear, makeCurrentYear, saveYear } from '../actions'
@@ -10,6 +11,7 @@ export interface Year { id: string; name: string; start_date: string; end_date: 
 
 export function Years({ years, suggested }: { years: Year[]; suggested: { start: string; end: string } }) {
   const { message, pending, run } = useAction()
+  const current = years.find((year) => year.is_current)
   const save = (id: string | null) => (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
@@ -29,7 +31,10 @@ export function Years({ years, suggested }: { years: Year[]; suggested: { start:
                   <Button size="sm" variant="outline" disabled={pending}>Save dates</Button>
                   {!year.is_current && (
                     <>
-                      <Button size="sm" type="button" disabled={pending} onClick={() => { if (window.confirm(`Make ${year.name} the current school year?`)) run(() => makeCurrentYear(year.id)) }}>Make current</Button>
+                      {/* A later year starts together with the new classes, so nobody is billed for the old one. */}
+                      {current && year.start_date > current.start_date
+                        ? <Link href="/admin/classes/next" className={buttonVariants({ size: 'sm' })}>Move students and start this year</Link>
+                        : <Button size="sm" type="button" disabled={pending} onClick={() => { if (window.confirm(`Make ${year.name} the current school year?`)) run(() => makeCurrentYear(year.id)) }}>Make current</Button>}
                       <Button size="sm" type="button" variant="outline" className="text-destructive" disabled={pending} onClick={() => { if (window.confirm(`Delete ${year.name}?`)) run(() => deleteYear(year.id)) }}>Delete</Button>
                     </>
                   )}

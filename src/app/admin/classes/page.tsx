@@ -32,7 +32,10 @@ export default async function ClassesPage() {
         ) : (
           <p><span className="text-xl font-bold">No school year yet</span><span className="block text-muted-foreground">Exams and fees need one.</span></p>
         )}
-        <Link href="/admin/classes/years" className={buttonVariants({ variant: year.data ? 'outline' : 'default' })}>{year.data ? 'School years' : 'Set the school year'}</Link>
+        <div className="flex flex-wrap gap-3">
+          {year.data && <Link href="/admin/classes/next" className={buttonVariants({ variant: 'outline' })}>Next school year</Link>}
+          <Link href="/admin/classes/years" className={buttonVariants({ variant: year.data ? 'outline' : 'default' })}>{year.data ? 'School years' : 'Set the school year'}</Link>
+        </div>
       </section>
 
       <div className="grid items-start gap-x-14 gap-y-10 md:grid-cols-[1fr_18rem]">
