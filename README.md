@@ -173,6 +173,11 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
 - **Publish results** locks all marks and remarks, for the super admin too, and lets report cards be printed for a section or one student.
   **Open marks again** undoes it to correct a mistake.
 - Each report card covers one exam, with the attendance of the school year up to the day it was published.
+- **Year report cards**, beside each school year, combine exams into one result. The super admin chooses which exams count and how
+  much, together 100%, and publishes the year once those exams are published. A subject's year result is the weighted average of its
+  percentages, and the whole result that of the exams' percentages. A student passes the year by reaching the pass mark in the year
+  result of every subject. An exam in which a student has no marks at all, such as before they joined, does not count for them.
+- While a year is published, the exams in it cannot be opened again. **Open the year again** comes first.
 
 ## Fees
 

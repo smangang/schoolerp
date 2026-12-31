@@ -45,7 +45,10 @@ export default async function ExamsPage() {
       ))}
       {years.map((year) => (
         <section key={year} aria-label={year} className="mb-8 max-w-3xl">
-          <h2 className="mb-3 text-xl font-bold">{teacher ? `All exams of ${year}` : year}</h2>
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6">
+            <h2 className="text-xl font-bold">{teacher ? `All exams of ${year}` : year}</h2>
+            <Link href={`/exams/year/${exams.find(({ academic_years }) => academic_years.name === year)!.academic_year_id}`} className="text-primary underline underline-offset-4">Year report cards</Link>
+          </div>
           <ul className="divide-y rounded-lg border bg-card">
             {exams.filter(({ academic_years }) => academic_years.name === year).map((exam) => (
               <li key={exam.id}>

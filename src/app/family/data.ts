@@ -2,9 +2,11 @@ import 'server-only'
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { EXAM, type Exam } from '@/app/exams/data'
+import { isUuid } from '@/lib/admission-form'
 import type { ExamPaper, ResultRow } from '@/lib/exams'
 import type { StudentStatus } from '@/lib/students'
 import { createClient } from '@/lib/supabase/server'
+import type { YearResults, YearRow, YearSettings } from '@/lib/year-report'
 
 export interface Child {
   id: string
@@ -45,6 +47,22 @@ export interface ChildResult { section: string; papers: ExamPaper[]; student: Re
 export async function getChildResult(exam: string, student: string): Promise<ChildResult | null> {
   const { data, error } = await (await createClient()).rpc('child_result', { target_exam: exam, target_student: student })
   if (error) throw new Error(`Reading a child's result failed: ${error.message}`)
+  return data
+}
+
+export type ChildYear = YearSettings & Omit<YearResults, 'students'> & { year: string; section: string; published_at: string; student: YearRow }
+
+/** The years with a published year report card for this child, newest first. */
+export async function getChildYears(student: string): Promise<{ id: string; name: string }[]> {
+  const { data, error } = await (await createClient()).rpc('child_years', { target_student: student })
+  if (error) throw new Error(`Reading a child's years failed: ${error.message}`)
+  return data
+}
+
+export async function getChildYear(year: string, student: string): Promise<ChildYear | null> {
+  if (!isUuid(year) || !isUuid(student)) return null
+  const { data, error } = await (await createClient()).rpc('child_year', { target_year: year, target_student: student })
+  if (error) throw new Error(`Reading a child's year failed: ${error.message}`)
   return data
 }
 

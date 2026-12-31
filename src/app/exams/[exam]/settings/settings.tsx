@@ -1,9 +1,9 @@
 'use client'
+import { GradeFields } from '@/app/exams/grade-fields'
 import { Field } from '@/components/field'
 import { Message } from '@/components/message'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { MAX_GRADES } from '@/lib/exams'
 import { useAction } from '@/lib/use-action'
 import { deleteExam, saveSettings } from '../../actions'
 import type { Exam } from '../../data'
@@ -24,19 +24,7 @@ export function Settings({ exam }: { exam: Exam }) {
           <Field id="pass" label="Pass mark in %"><Input id="pass" name="pass" type="number" min={0} max={100} defaultValue={exam.pass_percent} required /></Field>
         </div>
         <label htmlFor="show_rank" className="flex items-center gap-3"><input id="show_rank" name="show_rank" type="checkbox" defaultChecked={exam.show_rank} className="size-5 accent-primary" />Print the rank in class on report cards</label>
-        <fieldset>
-          <legend className="text-xl font-bold">Grades</legend>
-          <p className="mb-3 text-muted-foreground">Each grade starts at its percentage and runs up to the next one. The next exam you add starts with the same grades.</p>
-          <ul className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
-            {Array.from({ length: MAX_GRADES }, (_, i) => (
-              <li key={i} className="flex items-center gap-3">
-                <Input name={`grade-${i}`} aria-label={`Grade ${i + 1}`} defaultValue={exam.grades[i]?.grade} maxLength={12} className="w-24" />
-                from
-                <Input name={`from-${i}`} aria-label={`Grade ${i + 1} starts from %`} type="number" min={0} max={100} defaultValue={exam.grades[i]?.from} className="w-24" />%
-              </li>
-            ))}
-          </ul>
-        </fieldset>
+        <GradeFields grades={exam.grades} note="The next exam you add starts with the same grades." />
         <Message message={message} />
         <div className="flex flex-wrap gap-3">
           <Button disabled={pending || locked}>{pending ? 'Saving…' : 'Save'}</Button>

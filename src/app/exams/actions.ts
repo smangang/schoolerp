@@ -133,7 +133,7 @@ export async function setPublished(exam: string, published: boolean): Promise<Ac
   const supabase = await adminClient()
   if (!supabase || !isUuid(exam) || typeof published !== 'boolean') return REFUSED
   const { data, error } = await supabase.from('exams').update({ results_published: published }).eq('id', exam).select('id')
-  if (error || !data.length) return explain(error)
+  if (error || !data.length) return explain(error, { YR001: 'This exam counts for the year report cards, which are published. Open the year again first.' })
   revalidatePath('/exams', 'layout')
   return { done: published ? 'Results published' : 'Marks can be changed again' }
 }

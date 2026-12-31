@@ -4,13 +4,13 @@ import { buttonVariants } from '@/components/ui/button'
 import { gradeFor, outcome, paperName, passes, percent, showMark } from '@/lib/exams'
 import { formatDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { getChild, getChildExams, getChildResult } from '../../data'
+import { getChild, getChildExams, getChildResult, getChildYears } from '../../data'
 
 export const metadata: Metadata = { title: 'Results' }
 
 export default async function ChildResults({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [child, query] = [await getChild((await params).id), await searchParams]
-  const exams = await getChildExams(child.id)
+  const [exams, years] = await Promise.all([getChildExams(child.id), getChildYears(child.id)])
   const exam = exams.find(({ id }) => id === query.exam) ?? exams[0]
   const result = exam && (await getChildResult(exam.id, child.id))
   if (!exam || !result) {
@@ -57,6 +57,12 @@ export default async function ChildResults({ params, searchParams }: { params: P
         </section>
       )}
       <p className="mt-5"><a href={`/family/${child.id}/results/${exam.id}/report-card`} target="_blank" className={buttonVariants()}>Open the report card</a></p>
+      {years.length > 0 && (
+        <section aria-labelledby="years" className="mt-10">
+          <h2 id="years" className="mb-2 text-xl font-bold">Whole year</h2>
+          <ul>{years.map(({ id, name }) => <li key={id} className="border-t py-2"><Link href={`/family/${child.id}/results/year/${id}`} className="text-primary underline underline-offset-4">Year result {name}</Link></li>)}</ul>
+        </section>
+      )}
       {exams.length > 1 && (
         <section aria-labelledby="others" className="mt-10">
           <h2 id="others" className="mb-2 text-xl font-bold">Other exams</h2>
