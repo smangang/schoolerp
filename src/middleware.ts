@@ -18,6 +18,7 @@ const AREAS: Record<string, string[]> = {
   '/homework': ['super_admin', 'teacher'],
   '/exams': ['super_admin', 'accountant', 'teacher'],
   '/timetable': ['super_admin', 'accountant', 'teacher'],
+  '/family': ['parent'],
 }
 
 const CACHE_MS = 1000

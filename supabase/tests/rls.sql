@@ -66,9 +66,10 @@ begin
   raise exception 'FAIL %: was allowed', label;
 end $$;
 
--- People: 1 admin, 2 accountant, 3 teacher of 1-A, 4 teacher of 2-A, 5 parent, 6 student, 7 deactivated admin
+-- People: 1 admin, 2 accountant, 3 teacher of 1-A, 4 teacher of 2-A, 5 parent, 6 student, 7 deactivated admin,
+-- 8 a sign-in without a profile yet
 insert into auth.users (id, email)
-  select ('00000000-0000-0000-0000-00000000000' || n)::uuid, 'u' || n || '@test.local' from generate_series(1, 7) n;
+  select ('00000000-0000-0000-0000-00000000000' || n)::uuid, 'u' || n || '@test.local' from generate_series(1, 8) n;
 insert into profiles (id, full_name, role, is_active) values
   ('00000000-0000-0000-0000-000000000001', 'Admin', 'super_admin', true),
   ('00000000-0000-0000-0000-000000000002', 'Clerk', 'accountant', true),
@@ -246,6 +247,19 @@ select pg_temp.check_refused('clerk changes the school year', $$select set_curre
 select pg_temp.check_refused('clerk assigns a teacher', 'update sections set class_teacher_id = null');
 select pg_temp.check_count('clerk cannot list staff emails', 'select * from staff_accounts()', 0);
 select pg_temp.check_refused('clerk adds an account', $$insert into profiles (id, full_name, role) values ('00000000-0000-0000-0000-000000000009', 'x', 'super_admin')$$);
+select pg_temp.check_missing('clerk makes a teacher a parent', $$select add_parent('00000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000002', 'Father')$$);
+select pg_temp.check_allowed('clerk makes a parent account', $$select add_parent('00000000-0000-0000-0000-000000000008', '50000000-0000-0000-0000-000000000002', 'Father', 'New Parent', '9876543210')$$);
+select pg_temp.check_allowed('clerk links a brother or sister', $$select add_parent('00000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000002', 'Guardian')$$);
+select pg_temp.check_count('the first parent stays the main contact', $$select 1 from student_parents where student_id = '50000000-0000-0000-0000-000000000002' and is_primary_contact and parent_profile_id = '00000000-0000-0000-0000-000000000008'$$, 1);
+select pg_temp.check_count('clerk lists the parents of a student', $$select 1 from parent_accounts('50000000-0000-0000-0000-000000000002') where email = 'u8@test.local' or other_children = '{Child}'$$, 2);
+select pg_temp.check_count('clerk finds parents and nobody else', $$select 1 from find_parent('U8@test.local') union all select 1 from find_parent('u3@test.local')$$, 1);
+select pg_temp.check_allowed('clerk asks a parent for a new password', $$select expect_new_password('00000000-0000-0000-0000-000000000005')$$);
+select pg_temp.check_missing('clerk asks a teacher for a new password', $$select expect_new_password('00000000-0000-0000-0000-000000000003')$$);
+select pg_temp.check_refused('clerk changes a parent''s role', $$update profiles set role = 'super_admin' where id = '00000000-0000-0000-0000-000000000005'$$);
+select pg_temp.check_count('removing a parent''s only child', $$select 1 where remove_parent('00000000-0000-0000-0000-000000000008', '50000000-0000-0000-0000-000000000002')$$, 1);
+select pg_temp.check_count('the next parent becomes the main contact', $$select 1 from student_parents where student_id = '50000000-0000-0000-0000-000000000002' and is_primary_contact and parent_profile_id = '00000000-0000-0000-0000-000000000005'$$, 1);
+select pg_temp.check_count('removing one child of two', $$select 1 where not remove_parent('00000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000002')$$, 1);
+select pg_temp.check_missing('removing a parent twice', $$select remove_parent('00000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000002')$$);
 select pg_temp.check_allowed('clerk moves an application along', $$update admissions set status = 'Applied', office_note = 'Called' where id = '90000000-0000-0000-0000-000000000001'$$);
 select pg_temp.check_refused('clerk rewrites an application', $$update admissions set phone = '1111111111'$$);
 select pg_temp.check_refused('clerk deletes an application', 'delete from admissions');
@@ -317,6 +331,12 @@ select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
 select pg_temp.check_count('parent sees own child only', 'select * from students', 1);
 select pg_temp.check_count('parent sees own class timetable only', 'select * from timetables', 1);
 select pg_temp.check_count('parent cannot use the staff timetable', $$select * from timetable_week('30000000-0000-0000-0000-000000000001', null)$$, 0);
+select pg_temp.check_count('parent sees the week of own child only', $$select 1 from family_timetable('50000000-0000-0000-0000-000000000001') union all select 1 from family_timetable('50000000-0000-0000-0000-000000000002')$$, 1);
+select pg_temp.check_count('parent cannot look up parents', $$select 1 from parent_accounts('50000000-0000-0000-0000-000000000001') union all select 1 from find_parent('u5@test.local')$$, 0);
+select pg_temp.check_refused('parent adds a child', $$select add_parent('00000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000002', 'Father')$$);
+select pg_temp.check_refused('parent adds a child directly', $$insert into student_parents values ('00000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000002', 'Father', false)$$);
+select pg_temp.check_refused('parent removes a parent', $$select remove_parent('00000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000001')$$);
+select pg_temp.check_refused('parent clears the password mark', $$update profiles set must_change_password = false where id = '00000000-0000-0000-0000-000000000005'$$);
 select pg_temp.check_count('parent sees child attendance', 'select * from attendance', 1);
 select pg_temp.check_refused('parent changes attendance', $$update attendance set status = 'Present'$$);
 select pg_temp.check_refused('parent marks attendance', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() - 1)$$);
@@ -326,6 +346,8 @@ select pg_temp.check_count('parent sees homework and its file', $$select 1 from 
 select pg_temp.check_refused('parent sets homework', $$insert into homework (id, class_id, section_id, subject_id, title) values ('c0000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Sums')$$);
 select pg_temp.check_refused('parent adds a file', $$insert into storage.objects (bucket_id, name) values ('homework', 'c0000000-0000-0000-0000-000000000001/c.jpg')$$);
 select pg_temp.check_count('marks hidden before publishing', 'select * from exam_marks', 0);
+select pg_temp.check_count('result hidden before publishing', $$select 1 where child_result('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001') is not null$$, 0);
+select pg_temp.check_refused('parent works out a whole section', $$select app.exam_sheet('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001')$$);
 select pg_temp.check_count('parent cannot use the results screen', $$select 1 where exam_results('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001') is not null or exam_progress('60000000-0000-0000-0000-000000000001') <> '[]'$$, 0);
 select pg_temp.check_refused('parent marks invoice paid', $$update fee_invoices set amount_paid = amount_due$$);
 select pg_temp.check_refused('parent records a payment', $$select collect_fees('a0000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000001', '[{"bill":"80000000-0000-0000-0000-000000000001","amount":5}]', 'Cash', null)$$);
@@ -368,6 +390,14 @@ select pg_temp.check_refused('admin edits a published paper', 'update exam_paper
 select pg_temp.check_clash('admin saves published marks', $$select save_marks('60000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '{}')$$);
 update students set class_id = '20000000-0000-0000-0000-000000000002', section_id = '30000000-0000-0000-0000-000000000002' where id = '50000000-0000-0000-0000-000000000012';
 select pg_temp.check_count('results keep a student who moved up', $$select 1 from jsonb_array_elements(exam_results('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001') -> 'students') s where s ->> 'admission_no' = 'T-12'$$, 1);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
+select pg_temp.check_count('parent sees own child''s result as the school does', $$select 1 from child_result('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001') r where r -> 'student' ->> 'rank' = '2' and r -> 'student' ->> 'admission_no' = 'T-1' and r ->> 'section' = 'T1 A'$$, 1);
+select pg_temp.check_count('parent asks for another child''s result', $$select 1 where child_result('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000011') is not null$$, 0);
+reset role;
+update exams set show_rank = false;
+select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
+select pg_temp.check_count('a hidden rank is not sent', $$select 1 from child_result('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001') r where r -> 'student' -> 'rank' = 'null'$$, 1);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
 select pg_temp.check_allowed('admin marks an old day', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() - 60)$$);
 select pg_temp.check_refused('admin marks tomorrow', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() + 1)$$);
 select pg_temp.act_as('00000000-0000-0000-0000-000000000006');

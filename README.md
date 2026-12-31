@@ -3,7 +3,7 @@
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
-staff accounts, class setup, student records, attendance, the timetable, homework and exams from phase 3, and phase 4 (fees with printed
+staff accounts, class setup, student records, attendance, the timetable, homework, exams and parent accounts from phase 3, and phase 4 (fees with printed
 receipts, ID cards and certificates).
 Daily backups are here early, from phase 5.
 
@@ -104,8 +104,8 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
   PDFs. Without a due date it is shared as notes.
 - Everyone who teaches a section sees all its homework, so a class does not get too much for one day. Only the teacher who set
   it can change it. The super admin can also delete it.
-- Homework moves to **Past** after its due date, and notes after 14 days. Parents and students cannot open it yet,
-  because their screens are not built.
+- Homework moves to **Past** after its due date, and notes after 14 days. Parents see the homework of their
+  child's class in the same two lists.
 
 ## Exams and report cards
 
@@ -146,9 +146,19 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
 - Add the school's logo and affiliation number under **Website**, **Edit school details**.
 - All PDFs, receipts included, use a Latin typeface. Names in other scripts do not print correctly on them.
 
+## Parent accounts
+
+- The office opens a student and uses **Add a parent**. The parent signs in with their mobile number and a temporary password,
+  which is shown once and replaced at the first sign-in. No email is needed.
+- For brothers and sisters, add the same mobile number to each student. The parent keeps one account and switches between them.
+- **New password** replaces a forgotten one. **Remove** closes that student to the parent at once, and deletes the account when
+  no other student is left on it. For a new mobile number, remove the parent and add them again.
+- Parents see homework, attendance, the timetable, unpaid fees with receipts, and results with the report card once they are
+  published. They change nothing. Away from the school's network they need the internet gateway to be on.
+
 ## Website and admissions
 
-- The home page is public. Staff use **Sign in** at the top right.
+- The home page is public. Staff and parents use **Sign in** at the top right.
 - **Website** in the admin screens holds notices, events, photo albums, the home page photo and the school's details.
   Turn off **Show on the website** to keep something as a draft.
 - Photos are scaled down in the browser before they are sent, which also removes their GPS position.

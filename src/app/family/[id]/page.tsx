@@ -1,0 +1,83 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { getYearAttendance } from '@/app/admin/students/[id]/attendance-summary'
+import { attended, ATTENDANCE_LABEL, type AttendanceStatus } from '@/lib/attendance'
+import { formatDate, today } from '@/lib/dates'
+import { outcome, paperName, percent } from '@/lib/exams'
+import { money, sum } from '@/lib/fees'
+import { dueLabel } from '@/lib/homework'
+import { STUDENT_STATUS_LABEL } from '@/lib/students'
+import { className, getChild, getChildExams, getChildResult, getUnpaid } from '../data'
+import { getChildHomework } from '../homework-list'
+
+export const metadata: Metadata = { title: 'Overview' }
+const SHOWN = 4
+
+const TODAY: Record<AttendanceStatus, string> = { Present: 'At school today', Absent: 'Absent today', Late: 'Came late today', Excused: 'On leave today' }
+
+function Part({ title, href, more, children }: { title: string; href: string; more: string; children: React.ReactNode }) {
+  return (
+    <section className="border-t py-5 first:border-t-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6">
+        <h2 className="text-xl font-bold">{title}</h2>
+        <Link href={href} className="text-primary underline underline-offset-4">{more}</Link>
+      </div>
+      {children}
+    </section>
+  )
+}
+
+export default async function ChildPage({ params }: { params: Promise<{ id: string }> }) {
+  const child = await getChild((await params).id)
+  const here = child.status === 'Active'
+  const [year, bills, exams, homework] = await Promise.all([
+    getYearAttendance(child.id), getUnpaid(child.id), getChildExams(child.id), here ? getChildHomework(child, { size: SHOWN }) : null,
+  ])
+  const latest = exams[0]
+  const result = latest && (await getChildResult(latest.id, child.id))
+  const now = today()
+  const mark = year.days.find(({ date }) => date === now)?.status
+  const total = attended(year.days.map(({ status }) => status))
+  const away = year.days.find(({ status, date }) => status !== 'Present' && date !== now)
+  const overdue = sum(bills.filter(({ due_date }) => due_date < now).map(({ balance }) => balance))
+  const base = `/family/${child.id}`
+  return (
+    <main className="mx-auto max-w-3xl px-4 pt-6 pb-16 sm:px-6">
+      <div className="rounded-2xl bg-primary p-2 text-primary-foreground">
+        <div className="flex items-center gap-5 rounded-xl border-2 border-primary-foreground p-4 sm:p-5">
+          {child.photo_path && (
+            // The path changes with every new photo, so the browser never shows an old one.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={`${base}/photo?v=${encodeURIComponent(child.photo_path)}`} alt="" className="aspect-[4/5] w-20 shrink-0 rounded-md object-cover sm:w-24" />
+          )}
+          <div className="min-w-0">
+            <h1 className="text-2xl leading-tight font-bold break-words sm:text-3xl">{child.full_name}</h1>
+            <p className="text-lg">{className(child)}</p>
+            <p className="mt-2 text-lg font-bold">{here ? (mark ? TODAY[mark] : 'Not marked yet today') : STUDENT_STATUS_LABEL[child.status]}</p>
+          </div>
+        </div>
+      </div>
+      <div className="mt-3">
+        {homework && (
+          <Part title="Homework" href={`${base}/homework`} more={homework.count > homework.rows.length ? `See all ${homework.count}` : 'Open homework'}>
+            {homework.rows.length ? (
+              <ul className="mt-1">
+                {homework.rows.map((row) => <li key={row.id} className="flex flex-wrap justify-between gap-x-6 py-1"><span className="min-w-0 break-words"><strong>{paperName(row.subjects)}</strong>: {row.title}</span><span className="text-muted-foreground">{dueLabel(row.due_date, now)}</span></li>)}
+              </ul>
+            ) : <p>Nothing is due.</p>}
+          </Part>
+        )}
+        <Part title="Attendance" href={`${base}/attendance`} more="See each day">
+          <p>{total.days ? `${total.percent}%, ${total.came} of ${total.days} days` : 'Not marked yet'}</p>
+          {away && <p className="text-muted-foreground">{ATTENDANCE_LABEL[away.status].label} on {formatDate(away.date)}</p>}
+        </Part>
+        <Part title="Fees" href={`${base}/fees`} more={bills.length ? 'See what is due' : 'See receipts'}>
+          <p>{bills.length ? `${money(sum(bills.map(({ balance }) => balance)))} to pay` : 'Nothing to pay'}{overdue > 0 && <span className="font-semibold text-destructive">, {money(overdue)} overdue</span>}</p>
+        </Part>
+        <Part title="Results" href={`${base}/results`} more="Open results">
+          {result ? <p>{latest.name}: {outcome(result.student)}{!result.student.missing && result.student.maximum > 0 && `, ${percent(result.student.total, result.student.maximum)}%`}</p> : <p>No results yet</p>}
+        </Part>
+      </div>
+    </main>
+  )
+}

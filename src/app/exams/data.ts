@@ -15,7 +15,7 @@ export interface Exam {
   grades: Grade[]
   academic_years: { name: string; start_date: string; end_date: string }
 }
-const EXAM = 'id, name, term, results_published, published_at, pass_percent, show_rank, grades, academic_years(name, start_date, end_date)'
+export const EXAM = 'id, name, term, results_published, published_at, pass_percent, show_rank, grades, academic_years(name, start_date, end_date)'
 
 export const getExam = cache(async (id: string): Promise<Exam | null> => {
   if (!isUuid(id)) return null

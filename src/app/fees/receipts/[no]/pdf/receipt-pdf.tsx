@@ -45,23 +45,23 @@ function Copy({ receipt, school, logo, label, half }: { receipt: Receipt; school
       <Text>{amountInWords(receipt.total)}</Text>
       <Text>Paid by {MODE_LABEL[receipt.payment_mode]}{receipt.reference && `, transaction ${receipt.reference}`}</Text>
       <View style={[s.row, { marginTop: 'auto', paddingTop: 24 }]} wrap={false}>
-        <Text>Received by {receipt.collector?.full_name ?? 'the portal'}</Text>
+        <Text>Received by {receipt.collector?.full_name ?? (receipt.payment_mode === 'Razorpay' ? 'the portal' : 'the school office')}</Text>
         <Text>Signature and stamp</Text>
       </View>
     </View>
   )
 }
 
-/** One A4 page to cut in half, or a page for each copy when the receipt is long. */
-export function ReceiptPdf({ receipt, school, logo }: { receipt: Receipt; school: SiteInfo; logo: PdfImage | null }) {
+/** One A4 page to cut in half, or a page for each copy when the receipt is long. Parents get only their own copy. */
+export function ReceiptPdf({ receipt, school, logo, parentOnly = false }: { receipt: Receipt; school: SiteInfo; logo: PdfImage | null; parentOnly?: boolean }) {
   const half = receipt.transactions.length <= HALF_PAGE_LINES
-  const copies = ['Parent’s copy', 'School’s copy']
+  const copies = parentOnly ? ['Parent’s copy'] : ['Parent’s copy', 'School’s copy']
   return (
     <Document title={`Receipt ${receiptNo(receipt.receipt_no)}`} author={school.school_name}>
       {half ? (
         <Page size="A4" style={s.page}>
           {copies.map((label) => <Copy key={label} receipt={receipt} school={school} logo={logo} label={label} half />)}
-          <View style={s.cut} />
+          {!parentOnly && <View style={s.cut} />}
         </Page>
       ) : copies.map((label) => <Page key={label} size="A4" style={[s.page, s.full]}><Copy receipt={receipt} school={school} logo={logo} label={label} half={false} /></Page>)}
     </Document>
