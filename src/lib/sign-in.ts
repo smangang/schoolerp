@@ -1,6 +1,7 @@
-// The sign-in service knows people by email. Parents sign in with a mobile number, which is
-// kept as an address that no mail can ever reach.
+// The sign-in service knows people by email. Parents sign in with a mobile number and students with
+// their admission number, which are kept as addresses that no mail can ever reach.
 const MOBILE_DOMAIN = '@mobile.invalid'
+const STUDENT_DOMAIN = '@student.invalid'
 
 /** The digits of a mobile number, without India's code. Other countries keep theirs. Null when it is not a whole number. */
 export function mobileDigits(text: string): string | null {
@@ -11,15 +12,29 @@ export function mobileDigits(text: string): string | null {
 
 export const mobileEmail = (digits: string) => digits + MOBILE_DOMAIN
 
-/** What the sign-in service calls the person who typed this, or null when it is neither an email nor a mobile number. */
-export function signInEmail(text: string): string | null {
-  if (text.includes('@')) return text.trim().toLowerCase()
+/** SCH/2026/009 as sch_2f2026_2f009. Capitals and extra spaces make no difference. */
+export function studentEmail(admissionNo: string): string {
+  const plain = admissionNo.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
+  const safe = plain.replace(/[^a-z0-9-]/gu, (letter) => [...new TextEncoder().encode(letter)].map((byte) => `_${byte.toString(16).padStart(2, '0')}`).join(''))
+  return safe + STUDENT_DOMAIN
+}
+
+/**
+ * What the sign-in service may call the person who typed this, likeliest first. A long number can be
+ * a mobile number or an admission number, so there can be two.
+ */
+export function signInEmails(text: string): string[] {
+  if (text.includes('@')) return [text.trim().toLowerCase()]
   const digits = mobileDigits(text)
-  return digits && mobileEmail(digits)
+  return [...(digits ? [mobileEmail(digits)] : []), ...(text.trim() ? [studentEmail(text)] : [])]
 }
 
 /** What the person types to sign in. */
-export const signInName = (email: string) => (email.endsWith(MOBILE_DOMAIN) ? email.slice(0, -MOBILE_DOMAIN.length) : email)
+export function signInName(email: string): string {
+  if (email.endsWith(MOBILE_DOMAIN)) return email.slice(0, -MOBILE_DOMAIN.length)
+  if (email.endsWith(STUDENT_DOMAIN)) return decodeURIComponent(email.slice(0, -STUDENT_DOMAIN.length).replaceAll('_', '%'))
+  return email
+}
 
 export const RELATIONSHIPS = ['Father', 'Mother', 'Guardian'] as const
 export type Relationship = (typeof RELATIONSHIPS)[number]

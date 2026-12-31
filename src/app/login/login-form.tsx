@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { signInEmail } from '@/lib/sign-in'
+import { signInEmails } from '@/lib/sign-in'
 import { createClient } from '@/lib/supabase/client'
 
 export function LoginForm({ anonKey }: { anonKey: string }) {
@@ -13,20 +13,21 @@ export function LoginForm({ anonKey }: { anonKey: string }) {
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const email = signInEmail(String(form.get('email')))
-    if (!email) return setError('Enter your whole mobile number, or your email.')
     setPending(true)
     setError(null)
-    const { error } = await createClient(anonKey).auth.signInWithPassword({
-      email,
-      password: String(form.get('password')),
-    })
-    if (!error) return window.location.assign('/portal')
+    const client = createClient(anonKey)
+    let status: number | undefined = 400
+    for (const email of signInEmails(String(form.get('email')))) {
+      const { error } = await client.auth.signInWithPassword({ email, password: String(form.get('password')) })
+      if (!error) return window.location.assign('/portal')
+      status = error.status
+      if (status !== 400) break
+    }
     setPending(false)
     setError(
-      error.status === 400
+      status === 400
         ? 'That name and password do not match an account.'
-        : error.status === 429
+        : status === 429
           ? 'Too many attempts. Wait five minutes and try again.'
           : 'The school server did not answer. Try again in a moment.',
     )
@@ -35,7 +36,7 @@ export function LoginForm({ anonKey }: { anonKey: string }) {
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="space-y-1.5">
-        <Label htmlFor="email">Mobile number or email</Label>
+        <Label htmlFor="email">Mobile number, admission number or email</Label>
         <Input id="email" name="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required />
       </div>
       <div className="space-y-1.5">

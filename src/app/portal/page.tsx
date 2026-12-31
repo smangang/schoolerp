@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { signOut } from '@/app/actions'
 import { EntryShell } from '@/components/entry-shell'
@@ -15,17 +14,12 @@ export default async function PortalPage() {
   if (session.role && session.mustChangePassword) redirect('/portal/password')
   if (session.role === 'super_admin' || session.role === 'accountant') redirect('/admin/admissions')
   if (session.role === 'teacher') redirect('/attendance')
-  if (session.role === 'parent') redirect('/family')
+  if (session.role === 'parent' || session.role === 'student') redirect('/family')
   return (
     <EntryShell school={await getSchoolName()} title={`Signed in as ${session.name}`}>
-      <p className="mb-6">
-        {session.role
-          ? 'Your account works. There are no screens for your role yet.'
-          : 'This account is not active. Ask the school office to turn it on.'}
-      </p>
+      <p className="mb-6">This account is not active. Ask the school office to turn it on.</p>
       <form action={signOut} className="flex flex-wrap items-center gap-4">
         <Button variant="outline">Sign out</Button>
-        {session.role && <Link href="/portal/password" className="text-primary underline underline-offset-4">Change password</Link>}
       </form>
     </EntryShell>
   )

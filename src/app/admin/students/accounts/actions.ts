@@ -2,11 +2,11 @@
 import { revalidatePath } from 'next/cache'
 import { isUuid } from '@/lib/admission-form'
 import { inTurns, notSignedIn } from '@/lib/class-accounts'
-import { createParent, officeClient, replacePassword } from '@/lib/parent-accounts'
+import { createParent, createStudentAccount, officeClient, replacePassword, type StudentAccountRow } from '@/lib/parent-accounts'
 import { signInName } from '@/lib/sign-in'
-import { readSection } from './data'
+import { readSection, readStudents } from './data'
 
-export interface Slip { name: string; mobile: string; password: string; children: string[] }
+export interface Slip { person: string; kind: 'Mobile number' | 'Admission number'; login: string; password: string }
 export interface SlipResult {
   error?: string
   /** Shown once. The passwords are not stored anywhere readable. */
@@ -17,7 +17,9 @@ export interface SlipResult {
   failed?: string[]
 }
 
+type Client = NonNullable<Awaited<ReturnType<typeof officeClient>>>
 const REFUSED = { error: 'Nothing was changed. Sign in again and retry.' }
+const parentOf = (name: string, children: string[]) => `${name}, parent of ${children.join(' and ')}`
 /** Hashing a password keeps the sign-in service busy, so a class is done a few at a time. */
 const AT_ONCE = 4
 
@@ -45,9 +47,9 @@ export async function makeClassAccounts(section: string): Promise<SlipResult> {
     }
     const children = [first.full_name]
     for (const other of others) if (await link(made.id, other)) children.push(other.full_name)
-    return { name, mobile, password: made.password, children }
+    return { person: parentOf(name, children), kind: 'Mobile number', login: mobile, password: made.password }
   })
-  revalidatePath('/admin/students/parent-accounts')
+  revalidatePath('/admin/students/accounts')
   return { slips: slips.filter((slip) => slip !== null), joined: joined.filter(Boolean).length, failed }
 }
 
@@ -60,8 +62,29 @@ export async function remakeSlips(section: string): Promise<SlipResult> {
   const slips = await inTurns(notSignedIn(students), AT_ONCE, async ({ id, full_name, email, children }): Promise<Slip | null> => {
     const password = await replacePassword(supabase, id)
     if (!password) failed.push(full_name)
-    return password ? { name: full_name, mobile: signInName(email), password, children } : null
+    return password ? { person: parentOf(full_name, children), kind: 'Mobile number', login: signInName(email), password } : null
   })
-  revalidatePath('/admin/students/parent-accounts')
+  revalidatePath('/admin/students/accounts')
+  return { slips: slips.filter((slip) => slip !== null), failed }
+}
+
+export async function makeStudentAccounts(section: string): Promise<SlipResult> {
+  return studentSlips(section, ({ account }) => !account, (supabase, student) => createStudentAccount(supabase, student).then((made) => made?.password ?? null))
+}
+
+export async function remakeStudentSlips(section: string): Promise<SlipResult> {
+  return studentSlips(section, ({ account, last_sign_in_at }) => Boolean(account) && !last_sign_in_at, (supabase, { account }) => replacePassword(supabase, account!))
+}
+
+async function studentSlips(section: string, choose: (student: StudentAccountRow) => boolean, work: (supabase: Client, student: StudentAccountRow) => Promise<string | null>): Promise<SlipResult> {
+  const supabase = await officeClient()
+  if (!supabase || !isUuid(section)) return REFUSED
+  const failed: string[] = []
+  const slips = await inTurns((await readStudents(supabase, section)).filter(choose), AT_ONCE, async (student): Promise<Slip | null> => {
+    const password = await work(supabase, student)
+    if (!password) failed.push(student.full_name)
+    return password ? { person: student.full_name, kind: 'Admission number', login: student.admission_no, password } : null
+  })
+  revalidatePath('/admin/students/accounts')
   return { slips: slips.filter((slip) => slip !== null), failed }
 }

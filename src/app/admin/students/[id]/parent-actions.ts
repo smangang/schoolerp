@@ -1,9 +1,8 @@
 'use server'
 import { revalidatePath } from 'next/cache'
 import { isUuid } from '@/lib/admission-form'
-import { createParent, officeClient, replacePassword } from '@/lib/parent-accounts'
+import { createParent, deleteSignIn, officeClient, replacePassword } from '@/lib/parent-accounts'
 import { mobileEmail, parseParent } from '@/lib/sign-in'
-import { createServiceClient } from '@/lib/supabase/server'
 
 export interface ParentResult {
   error?: string
@@ -54,10 +53,7 @@ export async function removeParent(student: string, parent: string): Promise<Par
   const { data: last, error } = await supabase.rpc('remove_parent', { account: parent, target_student: student })
   if (error) return refuse(error)
   // Without a child the account opens nothing, so a failure here does no harm.
-  if (last) {
-    const { error: deleteError } = await createServiceClient().auth.admin.deleteUser(parent)
-    if (deleteError) console.error('Deleting a parent sign-in failed:', deleteError.message)
-  }
+  if (last) await deleteSignIn(parent)
   revalidatePath(`/admin/students/${student}`)
   return { done: 'Removed' }
 }

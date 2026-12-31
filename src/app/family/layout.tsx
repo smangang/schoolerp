@@ -7,12 +7,12 @@ import { getSchoolName, getSession } from '@/lib/session'
 import { getChildren } from './data'
 import { FamilyNav } from './family-nav'
 
-export const metadata: Metadata = { title: { default: 'My child', template: '%s' } }
+export const metadata: Metadata = { title: { default: 'Portal', template: '%s' } }
 
-/** The bar at the top of every parent screen. */
+/** The bar at the top of every screen of parents and students. */
 export default async function FamilyLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession()
-  if (session?.role !== 'parent') redirect('/portal')
+  if (session?.role !== 'parent' && session?.role !== 'student') redirect('/portal')
   if (session.mustChangePassword) redirect('/portal/password')
   const family = await getChildren()
   return (
@@ -25,7 +25,7 @@ export default async function FamilyLayout({ children }: { children: React.React
             <Button variant="ghost" size="sm">Sign out</Button>
           </form>
         </div>
-        <FamilyNav family={family.map(({ id, full_name, status }) => ({ id, name: full_name, here: status === 'Active' }))} />
+        <FamilyNav student={session.role === 'student'} family={family.map(({ id, full_name, status }) => ({ id, name: full_name, here: status === 'Active' }))} />
       </header>
       {children}
     </>

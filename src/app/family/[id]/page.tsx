@@ -6,6 +6,7 @@ import { formatDate, today } from '@/lib/dates'
 import { outcome, paperName, percent } from '@/lib/exams'
 import { money, sum } from '@/lib/fees'
 import { dueLabel } from '@/lib/homework'
+import { getSession } from '@/lib/session'
 import { STUDENT_STATUS_LABEL } from '@/lib/students'
 import { className, getChild, getChildExams, getChildResult, getUnpaid } from '../data'
 import { getChildHomework } from '../homework-list'
@@ -30,8 +31,10 @@ function Part({ title, href, more, children }: { title: string; href: string; mo
 export default async function ChildPage({ params }: { params: Promise<{ id: string }> }) {
   const child = await getChild((await params).id)
   const here = child.status === 'Active'
+  // Fees are between the school and the parents.
+  const parent = (await getSession())?.role === 'parent'
   const [year, bills, exams, homework] = await Promise.all([
-    getYearAttendance(child.id), getUnpaid(child.id), getChildExams(child.id), here ? getChildHomework(child, { size: SHOWN }) : null,
+    getYearAttendance(child.id), parent ? getUnpaid(child.id) : [], getChildExams(child.id), here ? getChildHomework(child, { size: SHOWN }) : null,
   ])
   const latest = exams[0]
   const result = latest && (await getChildResult(latest.id, child.id))
@@ -71,9 +74,9 @@ export default async function ChildPage({ params }: { params: Promise<{ id: stri
           <p>{total.days ? `${total.percent}%, ${total.came} of ${total.days} days` : 'Not marked yet'}</p>
           {away && <p className="text-muted-foreground">{ATTENDANCE_LABEL[away.status].label} on {formatDate(away.date)}</p>}
         </Part>
-        <Part title="Fees" href={`${base}/fees`} more={bills.length ? 'See what is due' : 'See receipts'}>
+        {parent && <Part title="Fees" href={`${base}/fees`} more={bills.length ? 'See what is due' : 'See receipts'}>
           <p>{bills.length ? `${money(sum(bills.map(({ balance }) => balance)))} to pay` : 'Nothing to pay'}{overdue > 0 && <span className="font-semibold text-destructive">, {money(overdue)} overdue</span>}</p>
-        </Part>
+        </Part>}
         <Part title="Results" href={`${base}/results`} more="Open results">
           {result ? <p>{latest.name}: {outcome(result.student)}{!result.student.missing && result.student.maximum > 0 && `, ${percent(result.student.total, result.student.maximum)}%`}</p> : <p>No results yet</p>}
         </Part>

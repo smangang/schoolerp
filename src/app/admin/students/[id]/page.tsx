@@ -11,6 +11,7 @@ import { FeeSummary } from './fee-summary'
 import { AttendanceSummary } from './attendance-summary'
 import { Papers } from './papers'
 import { ParentAccounts } from './parent-accounts'
+import { StudentAccount } from './student-account'
 import { EditStudent } from './edit-student'
 
 export const metadata: Metadata = { title: 'Student' }
@@ -34,6 +35,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
       <h1 className="mt-3 mb-6 text-3xl font-bold break-words">{data.full_name}</h1>
       <EditStudent student={data} classes={classes} latestBirthDate={today()} canDelete={session?.role === 'super_admin'}>
         <ParentAccounts student={data} />
+        <StudentAccount studentId={id} active={data.status === 'Active'} />
         <Papers studentId={id} status={data.status} />
         <FeeSummary studentId={id} />
         <AttendanceSummary studentId={id} />

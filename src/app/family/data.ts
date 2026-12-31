@@ -17,7 +17,7 @@ export interface Child {
   sections: { section_name: string } | null
 }
 
-/** Row-level security returns a parent only their own children. */
+/** Row-level security returns a parent only their own children, and a student only their own record. */
 export const getChildren = cache(async (): Promise<Child[]> => {
   const { data, error } = await (await createClient()).from('students')
     .select('id, full_name, photo_path, status, class_id, section_id, classes(name), sections(section_name)').order('full_name').order('id').returns<Child[]>()

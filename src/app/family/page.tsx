@@ -6,8 +6,8 @@ export default async function FamilyPage() {
   if (first) redirect(`/family/${first.id}`)
   return (
     <main className="mx-auto max-w-3xl px-4 pt-8 pb-16 sm:px-6">
-      <h1 className="mb-3 text-3xl font-bold">No child is linked to your account</h1>
-      <p>Ask the school office to add your child.</p>
+      <h1 className="mb-3 text-3xl font-bold">No student is linked to your account</h1>
+      <p>Ask the school office to link it.</p>
     </main>
   )
 }

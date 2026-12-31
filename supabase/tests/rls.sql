@@ -67,9 +67,9 @@ begin
 end $$;
 
 -- People: 1 admin, 2 accountant, 3 teacher of 1-A, 4 teacher of 2-A, 5 parent, 6 student, 7 deactivated admin,
--- 8 a sign-in without a profile yet
+-- 8 and 9 sign-ins without a profile yet
 insert into auth.users (id, email)
-  select ('00000000-0000-0000-0000-00000000000' || n)::uuid, 'u' || n || '@test.local' from generate_series(1, 8) n;
+  select ('00000000-0000-0000-0000-00000000000' || n)::uuid, 'u' || n || '@test.local' from generate_series(1, 9) n;
 insert into profiles (id, full_name, role, is_active) values
   ('00000000-0000-0000-0000-000000000001', 'Admin', 'super_admin', true),
   ('00000000-0000-0000-0000-000000000002', 'Clerk', 'accountant', true),
@@ -236,6 +236,19 @@ select pg_temp.check_refused('clerk changes fee structure', 'update fee_structur
 select pg_temp.check_allowed('clerk adds a student', $$insert into students (full_name, admission_no, class_id, guardian_phone) values ('N', 'T-3', '20000000-0000-0000-0000-000000000002', '98765 43210')$$);
 select pg_temp.check_allowed('clerk edits a student', $$update students set guardian_name = 'G' where admission_no = 'T-3'$$);
 select pg_temp.check_refused('clerk deletes a student', $$delete from students where admission_no = 'T-3'$$);
+select pg_temp.check_missing('clerk makes a second account for a student', $$select add_student_account('00000000-0000-0000-0000-000000000009', '50000000-0000-0000-0000-000000000001')$$);
+select pg_temp.check_allowed('clerk makes a student account', $$select add_student_account('00000000-0000-0000-0000-000000000009', '50000000-0000-0000-0000-000000000002')$$);
+select pg_temp.check_count('clerk reads the accounts of a section', $$select 1 from student_accounts('30000000-0000-0000-0000-000000000002') where account = '00000000-0000-0000-0000-000000000009'$$, 1);
+select pg_temp.check_allowed('clerk asks a student for a new password', $$select expect_new_password('00000000-0000-0000-0000-000000000009')$$);
+update students set full_name = 'Renamed' where id = '50000000-0000-0000-0000-000000000002';
+select pg_temp.check_count('a new name reaches the account', $$select 1 from profiles where id = '00000000-0000-0000-0000-000000000009' and full_name = 'Renamed'$$, 1);
+update students set full_name = 'Other child' where id = '50000000-0000-0000-0000-000000000002';
+select pg_temp.check_count('removing a student account', $$select 1 where remove_student_account('50000000-0000-0000-0000-000000000002') = '00000000-0000-0000-0000-000000000009'$$, 1);
+select pg_temp.check_missing('removing it twice', $$select remove_student_account('50000000-0000-0000-0000-000000000002')$$);
+update students set profile_id = '00000000-0000-0000-0000-000000000001' where id = '50000000-0000-0000-0000-000000000002';
+select pg_temp.check_count('a staff account is never a student''s', $$select 1 from student_accounts(null, '50000000-0000-0000-0000-000000000002') where account is null$$, 1);
+select pg_temp.check_missing('so it cannot be removed as one', $$select remove_student_account('50000000-0000-0000-0000-000000000002')$$);
+update students set profile_id = null where id = '50000000-0000-0000-0000-000000000002';
 select pg_temp.check_count('import finds numbers already used', $$select 1 where student_import_lookup(array['t-1', 'T-9']) -> 'existing' = '["t-1"]'$$, 1);
 select pg_temp.check_refused('clerk adds a class', $$select save_class(null, 'x', null)$$);
 select pg_temp.check_refused('clerk asks for a backup', 'select request_backup()');
@@ -336,6 +349,8 @@ select pg_temp.check_count('parent sees own class timetable only', 'select * fro
 select pg_temp.check_count('parent cannot use the staff timetable', $$select * from timetable_week('30000000-0000-0000-0000-000000000001', null)$$, 0);
 select pg_temp.check_count('parent sees the week of own child only', $$select 1 from family_timetable('50000000-0000-0000-0000-000000000001') union all select 1 from family_timetable('50000000-0000-0000-0000-000000000002')$$, 1);
 select pg_temp.check_count('parent cannot look up parents', $$select 1 from parent_accounts('50000000-0000-0000-0000-000000000001') union all select 1 from find_parent('u5@test.local')$$, 0);
+select pg_temp.check_count('parent cannot look up student accounts', $$select 1 from student_accounts('30000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001')$$, 0);
+select pg_temp.check_refused('parent makes a student account', $$select add_student_account('00000000-0000-0000-0000-000000000009', '50000000-0000-0000-0000-000000000001')$$);
 select pg_temp.check_count('parent cannot read a section''s parents', $$select 1 where class_parents('30000000-0000-0000-0000-000000000001') <> '[]' or exists (select 1 from find_parents('{u5@test.local}')) or lasting_address() is not null$$, 0);
 select pg_temp.check_refused('parent adds a child', $$select add_parent('00000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000002', 'Father')$$);
 select pg_temp.check_refused('parent adds a child directly', $$insert into student_parents values ('00000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000002', 'Father', false)$$);
@@ -407,6 +422,11 @@ select pg_temp.check_refused('admin marks tomorrow', $$insert into attendance (s
 select pg_temp.act_as('00000000-0000-0000-0000-000000000006');
 select pg_temp.check_count('student sees published marks', 'select * from exam_marks', 1);
 select pg_temp.check_count('student sees only own profile', 'select * from profiles', 1);
+select pg_temp.check_count('student sees only own record', 'select * from students', 1);
+select pg_temp.check_count('student sees own result and week', $$select 1 from family_timetable('50000000-0000-0000-0000-000000000001') union all select 1 where child_result('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001') is not null$$, 2);
+select pg_temp.check_count('student cannot see a classmate''s result', $$select 1 where child_result('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000011') is not null$$, 0);
+select pg_temp.check_refused('student edits own record', $$update students set dob = '2015-01-01'$$);
+select pg_temp.check_refused('student removes an account', $$select remove_student_account('50000000-0000-0000-0000-000000000001')$$);
 select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
 select pg_temp.check_clash('teacher saves published marks', $$select save_marks('60000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '{}')$$);
 select pg_temp.check_refused('teacher clears published marks', 'delete from exam_marks');

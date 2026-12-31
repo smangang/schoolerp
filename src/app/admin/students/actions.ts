@@ -5,10 +5,12 @@ import { redirect } from 'next/navigation'
 import { isUuid, type AdmissionDocument, type AdmissionStatus } from '@/lib/admission-form'
 import { getClassOptions } from '@/lib/class-options'
 import { detectFileType } from '@/lib/file-type'
+import { deleteSignIn, findStudentAccount } from '@/lib/parent-accounts'
 import { getSession } from '@/lib/session'
+import { studentEmail } from '@/lib/sign-in'
 import { checkImport, decodeCsv, MAX_IMPORT_BYTES, readImport, type ImportCheck } from '@/lib/student-import'
 import { checkStudent, STUDENT_STATUSES, type StudentStatus } from '@/lib/students'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
 import type { ActionOutcome } from '@/lib/use-action'
 
 const REFUSED = { error: 'The change was not saved. Sign in again and retry.' }
@@ -81,18 +83,30 @@ export async function updateStudent(id: string, form: FormData): Promise<ActionO
   if ('error' in read) return read
   const status = form.get('status') as StudentStatus
   if (!STUDENT_STATUSES.includes(status)) return REFUSED
+  const before = await findStudentAccount(supabase, id)
   const { data, error } = await supabase.from('students').update({ ...read.row, status }).eq('id', id).select('id')
   if (error || !data.length) return explain(error)
   revalidatePath('/admin/students', 'layout')
+  // The student signs in with the admission number, so a new number has to work there too.
+  const email = studentEmail(read.row.admission_no)
+  if (before?.account && email !== studentEmail(before.admission_no)) {
+    const { error: signInError } = await createServiceClient().auth.admin.updateUserById(before.account, { email, email_confirm: true })
+    if (signInError) {
+      console.error('Changing a student sign-in failed:', signInError.message)
+      return { error: `The record is saved, but the student still signs in with ${before.admission_no}. Remove their account and create it again.` }
+    }
+  }
   return { done: 'Saved' }
 }
 
 export async function deleteStudent(id: string): Promise<ActionOutcome> {
   const supabase = await officeClient()
   if (!supabase || !isUuid(id)) return REFUSED
+  const own = await findStudentAccount(supabase, id)
   const { data, error } = await supabase.from('students').delete().eq('id', id).select('photo_path')
   if (error?.code === '23503') return { error: 'This student has attendance, marks, fees or certificates, so the record is kept. Change the status instead.' }
   if (error || !data.length) return REFUSED
+  if (own?.account) await deleteSignIn(own.account)
   if (data[0].photo_path) await removePhoto(supabase, data[0].photo_path)
   revalidatePath('/admin/students', 'layout')
   redirect('/admin/students')

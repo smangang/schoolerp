@@ -8,18 +8,19 @@ const PAGES = [
   { path: '/homework', label: 'Homework' },
   { path: '/attendance', label: 'Attendance' },
   { path: '/timetable', label: 'Timetable' },
-  { path: '/fees', label: 'Fees' },
+  { path: '/fees', label: 'Fees', only: 'parent' },
   { path: '/results', label: 'Results' },
+  { path: '/id-card', label: 'ID card', only: 'student' },
 ]
-/** A child who has left has no more homework or lessons. */
-const PAST_PAGES = PAGES.filter(({ path }) => path !== '/homework' && path !== '/timetable')
+/** Someone who has left has no more homework, lessons or ID card. */
+const ENDED = ['/homework', '/timetable', '/id-card']
 
 /** The children, when there is more than one, and the screens of the one being looked at. */
-export function FamilyNav({ family }: { family: { id: string; name: string; here: boolean }[] }) {
+export function FamilyNav({ student, family }: { student: boolean; family: { id: string; name: string; here: boolean }[] }) {
   const [, , id, page] = usePathname().split('/')
   const child = family.find((one) => one.id === id)
   if (!child) return <div className="h-2" />
-  const pages = (one: { here: boolean }) => (one.here ? PAGES : PAST_PAGES)
+  const pages = (one: { here: boolean }) => PAGES.filter(({ path, only }) => (!only || only === (student ? 'student' : 'parent')) && (one.here || !ENDED.includes(path)))
   // Choosing another child stays on the same screen.
   const same = (one: { here: boolean }) => (page && pages(one).some(({ path }) => path === `/${page}`) ? `/${page}` : '')
   return (

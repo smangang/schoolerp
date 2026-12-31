@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
+import { redirect } from 'next/navigation'
 import { formatDate, today } from '@/lib/dates'
 import { billName, MODE_LABEL, money, receiptNo, sum, type PaymentMode } from '@/lib/fees'
+import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 import { getChild, getUnpaid } from '../../data'
 
@@ -10,6 +12,8 @@ interface Row { receipt_no: number; total: number; payment_mode: PaymentMode; pa
 
 export default async function ChildFees({ params }: { params: Promise<{ id: string }> }) {
   const child = await getChild((await params).id)
+  // Fees are between the school and the parents.
+  if ((await getSession())?.role !== 'parent') redirect(`/family/${child.id}`)
   const [bills, { data: receipts, error }] = await Promise.all([
     getUnpaid(child.id),
     (await createClient()).from('receipts').select('receipt_no, total, payment_mode, paid_at, cancelled_at').eq('student_id', child.id).order('receipt_no', { ascending: false }).returns<Row[]>(),

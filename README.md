@@ -3,7 +3,7 @@
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
-staff accounts, class setup, student records, attendance, the timetable, homework, exams and parent accounts from phase 3, and phase 4 (fees with printed
+staff accounts, class setup, student records, attendance, the timetable, homework, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
 receipts, ID cards and certificates).
 Daily backups are here early, from phase 5.
 
@@ -151,7 +151,7 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
 - The office opens a student and uses **Add a parent**. The parent signs in with their mobile number and a temporary password,
   which is shown once and replaced at the first sign-in. No email is needed.
 - For brothers and sisters, add the same mobile number to each student. The parent keeps one account and switches between them.
-- For a whole section, use **Students > Parent accounts**. It makes an account from the name and phone number on each record
+- For a whole section, use **Students > Sign-in accounts**. It makes an account from the name and phone number on each record
   and prints a slip for every parent. The passwords are shown once, so print before leaving the page; **New slips** replaces
   lost ones for parents who have not signed in yet. Students without a number, or whose number is given under two names, are
   listed to correct first.
@@ -160,9 +160,17 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
 - Parents see homework, attendance, the timetable, unpaid fees with receipts, and results with the report card once they are
   published. They change nothing. Away from the school's network they need the internet gateway to be on.
 
+## Student accounts
+
+- **Students > Sign-in accounts**, **Students** makes an account for everyone in a section, with slips as for parents. For one
+  student, use **Let the student sign in** on their record. Choose the classes that are old enough.
+- Students sign in with their admission number. Capitals make no difference. If the number is corrected on the record, they
+  sign in with the new one.
+- They see homework, attendance, the timetable, published results and their ID card, but no fees. They change nothing.
+
 ## Website and admissions
 
-- The home page is public. Staff and parents use **Sign in** at the top right.
+- The home page is public. Staff, parents and students use **Sign in** at the top right.
 - **Website** in the admin screens holds notices, events, photo albums, the home page photo and the school's details.
   Turn off **Show on the website** to keep something as a draft.
 - Photos are scaled down in the browser before they are sent, which also removes their GPS position.
