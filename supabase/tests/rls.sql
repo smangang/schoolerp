@@ -461,6 +461,11 @@ select pg_temp.check_allowed('admin marks an old day', $$insert into attendance 
 select pg_temp.check_refused('admin marks tomorrow', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() + 1)$$);
 select pg_temp.act_as('00000000-0000-0000-0000-000000000006');
 select pg_temp.check_count('student sees published marks', 'select * from exam_marks', 1);
+reset role;
+select pg_temp.check_count('there are fees to hide', $$select 1 where exists (select 1 from fee_invoices where student_id = '50000000-0000-0000-0000-000000000001') and exists (select 1 from receipts) and exists (select 1 from transactions) and exists (select 1 from fee_structures)$$, 1);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000006');
+select pg_temp.check_count('student sees no fees', 'select 1 from fee_invoices union all select 1 from receipts union all select 1 from transactions union all select 1 from fee_structures union all select 1 from student_fees union all select 1 from fee_accounts', 0);
+select pg_temp.check_count('the fee reports are empty for a student', $$select 1 where fee_collection(current_date - 400, current_date + 400) = '{"receipts": [], "fees": []}' and (select balance = 0 and students = 0 from fee_totals())$$, 1);
 select pg_temp.check_count('student sees only own profile', 'select * from profiles', 1);
 select pg_temp.check_count('student sees only own record', 'select * from students', 1);
 select pg_temp.check_count('student reads shared remarks only', $$select 1 from family_remarks('50000000-0000-0000-0000-000000000001')$$, 1);
