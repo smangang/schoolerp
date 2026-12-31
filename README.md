@@ -5,7 +5,7 @@ the admin screen. The full specification is in [school-erp-windows-cloudflare-pr
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
 staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, teachers' remarks, staff leave, substitute teachers, parent-teacher meetings, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
 receipts, ID cards and certificates).
-From phase 5: daily backups, online fee payment, and WhatsApp messages about absence and overdue fees.
+From phase 5: daily backups with a locked copy in the cloud, online fee payment, and WhatsApp messages about absence and overdue fees.
 
 ## Set up on Windows
 
@@ -51,8 +51,28 @@ After changing the code, run `start-school-server.bat` again. It rebuilds the po
 
 To put a backup back, double-click `restore-backup.bat` on the server PC. It asks which one, first saves the portal as it is
 now, and leaves internet access off. On a new PC, run `start-school-server.bat` first and copy the file into the `backups`
-folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel token, the Razorpay keys and the WhatsApp access have to be entered again.
+folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel token, the Razorpay keys, the WhatsApp access and the access to
+Cloudflare R2 with its recovery key have to be entered again.
 If parents pay online, compare the payments after the backup with the Razorpay dashboard: the restored portal does not know them.
+
+### Copies in the cloud
+
+The portal can send every backup to the school's own [Cloudflare R2](https://developers.cloudflare.com/r2/) bucket. This works
+whether or not internet access to the portal is on, as long as the server PC has an internet connection.
+
+1. In the Cloudflare dashboard, turn on R2 and create a bucket that is not public. R2 stores 10 GB a month at no charge; see its
+   prices for more. Under **Manage** next to **API Tokens**, create a token with **Object Read & Write** for this bucket only.
+2. In the portal, open **Backups** and save the account ID, the bucket's name and the two keys.
+3. **Show the recovery key**, write it on paper and keep it outside the school. Then turn on **Save a copy in the cloud**.
+
+- Backups are locked on the server PC (AES-256-GCM) before they are sent. Cloudflare cannot open them, and neither can anyone else
+  without the recovery key. **If this PC and the paper are both lost, nobody can open them.**
+- The newest backup goes up within a minute after it is made. If that fails, it is tried again every half hour, and after 3 days
+  the super admin sees a yellow bar. The same 7 days, 5 weeks and 12 months are kept as on the PC.
+- Someone who takes over the server PC could delete the copies too. To prevent this, add a lock rule of 30 days in the bucket's
+  settings in Cloudflare. The portal then removes old copies when the lock ends.
+- On a new PC, run `start-school-server.bat`, save the access and the recovery key under **Backups**, download the backup there,
+  copy it into the `backups` folder and run `restore-backup.bat`. Turn on the copies only after that.
 
 ## Staff accounts
 
