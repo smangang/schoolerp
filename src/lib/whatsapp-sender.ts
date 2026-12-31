@@ -1,9 +1,10 @@
 import 'server-only'
 import { createHmac } from 'node:crypto'
 import { formatDate } from './dates'
+import { money } from './fees'
 import { openSecret } from './secret-box'
 import { createServiceClient } from './supabase/server'
-import { readRefusal, sendTemplate, whatsAppNumber, WhatsAppRefusal, type WhatsAppKeys } from './whatsapp'
+import { readRefusal, sendTemplate, whatsAppNumber, WhatsAppRefusal, type MessageKind, type WhatsAppKeys } from './whatsapp'
 
 interface Saved { school_name: string; whatsapp_token: string | null; whatsapp_phone_id: string | null; whatsapp_account_id: string | null; whatsapp_app_secret: string | null; whatsapp_error: string | null }
 
@@ -20,7 +21,10 @@ export async function getWhatsAppKeys(): Promise<(WhatsAppKeys & { appSecret: st
 /** Meta shows this to prove that it calls for this school. Always the same on one PC, so it need not be stored. */
 export const verifyToken = () => createHmac('sha256', process.env.SETTINGS_ENCRYPTION_KEY ?? '').update('whatsapp verify token').digest('hex').slice(0, 32)
 
-interface Job { id: string; student: string; class_name: string; day: string; phones: string[] }
+interface Job { id: string; kind: MessageKind; student: string; class_name: string; day: string; amount: number | null; since: string | null; phones: string[] }
+
+const valuesFor = (school: string, { kind, student, class_name, day, amount, since }: Job) =>
+  kind === 'fees' ? [school, money(amount ?? 0), student, class_name, formatDate(since ?? day)] : [school, student, class_name, formatDate(day)]
 
 /** Sends every message that is due. Runs once a minute. */
 export async function sendWhatsApp(): Promise<void> {
@@ -38,11 +42,12 @@ export async function sendWhatsApp(): Promise<void> {
     const jobs = data as Job[]
     if (!jobs.length) return
     const keys = await getWhatsAppKeys()
-    let known = keys?.error ?? null
-    let stop = keys ? null : 'The saved access token cannot be opened on this PC. Enter it again.'
+    // Why messages of a kind, or all of them, have to wait.
+    const stopped: Partial<Record<MessageKind | 'all', string>> = keys ? {} : { all: 'The saved access token cannot be opened on this PC. Enter it again.' }
     let wait = 10
+    let sent = 0
     for (const job of jobs) {
-      if (stop || !keys) {
+      if (!keys || stopped.all || stopped[job.kind]) {
         await change('outbound_queue', job.id, later(wait))
         continue
       }
@@ -53,11 +58,11 @@ export async function sendWhatsApp(): Promise<void> {
       }
       let message_id: string
       try {
-        message_id = await sendTemplate(keys, to, [keys.school, job.student, job.class_name, formatDate(job.day)])
+        message_id = await sendTemplate(keys, job.kind, to, valuesFor(keys.school, job))
       } catch (problem) {
         if (!(problem instanceof WhatsAppRefusal)) {
           console.error('Sending a WhatsApp message failed:', problem instanceof Error ? problem.message : problem)
-          stop = 'Meta did not answer. Check the internet connection of the server PC.'
+          stopped.all = 'Meta did not answer. Check the internet connection of the server PC.'
           wait = 1
           await change('outbound_queue', job.id, later(wait))
           continue
@@ -65,16 +70,16 @@ export async function sendWhatsApp(): Promise<void> {
         const { kind, text } = readRefusal(problem)
         if (kind === 'recipient') await change('outbound_queue', job.id, { status: 'Failed', claimed_at: null, recipient: to, error: text })
         else await change('outbound_queue', job.id, { ...later(kind === 'later' ? 5 : 10), error: text })
-        if (kind === 'account') stop = text
+        if (kind === 'account') stopped.all = text
+        if (kind === 'wording') stopped[job.kind] = text
         continue
       }
       await change('outbound_queue', job.id, { status: 'Sent', claimed_at: null, recipient: to, message_id, sent_at: new Date().toISOString(), error: null })
-      if (known) await change('system_settings', null, { whatsapp_error: null })
-      known = null
+      sent++
     }
-    if (stop) {
-      if (stop !== known) await change('system_settings', null, { whatsapp_error: stop })
-      return
-    }
+    const problem = stopped.all ?? stopped.absence ?? stopped.fees ?? null
+    const known = keys?.error ?? null
+    if (problem ? problem !== known : known && sent) await change('system_settings', null, { whatsapp_error: problem })
+    if (stopped.all) return
   }
 }

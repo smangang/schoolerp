@@ -54,6 +54,7 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
           <Link href="/fees/structure" className={buttonVariants({ variant: 'outline' })}>Fee amounts</Link>
           <Link href="/fees/bills" className={buttonVariants({ variant: 'outline' })}>Make bills</Link>
           <Link href="/fees/collection" className={buttonVariants({ variant: 'outline' })}>Collection</Link>
+          <Link href="/fees/reminders" className={buttonVariants({ variant: 'outline' })}>Reminders</Link>
           <Link href="/fees/online" className={buttonVariants({ variant: 'outline' })}>Online payments</Link>
         </div>
       </div>

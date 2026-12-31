@@ -4,16 +4,26 @@ const API = 'https://graph.facebook.com/v27.0'
 
 export interface WhatsAppKeys { token: string; phoneId: string; accountId: string }
 
-/** The wording Meta approves. {{1}} is the school, {{2}} the student, {{3}} the class and {{4}} the date. */
-export const TEMPLATE = {
-  name: 'student_absent',
-  language: 'en',
-  text: 'Attendance message from {{1}}: {{2}} of {{3}} was marked absent on {{4}}. If you did not expect this, please contact the school office.',
+export type MessageKind = 'absence' | 'fees'
+const LANGUAGE = 'en'
+
+/** The wordings Meta approves. The example follows the school's name, which is always {{1}}. */
+export const TEMPLATES: Record<MessageKind, { name: string; text: string; example: string[] }> = {
+  absence: {
+    name: 'student_absent',
+    text: 'Attendance message from {{1}}: {{2}} of {{3}} was marked absent on {{4}}. If you did not expect this, please contact the school office.',
+    example: ['Anita Devi', 'Class 5 A', '12 January 2027'],
+  },
+  fees: {
+    name: 'fee_reminder',
+    text: 'Fee reminder from {{1}}: {{2}} is overdue for {{3}} of {{4}}, unpaid since {{5}}. Please pay at the school office or on the parent portal. If you have already paid, please ignore this message.',
+    example: ['₹1,500', 'Anita Devi', 'Class 5 A', '10 January 2027'],
+  },
 }
 
 /** WhatsApp refuses line breaks and long gaps inside a value. */
 const clean = (value: string) => value.replace(/\s+/g, ' ').trim().slice(0, 200) || '-'
-export const fillTemplate = (values: string[]) => values.reduce((text, value, i) => text.replace(`{{${i + 1}}}`, () => clean(value)), TEMPLATE.text)
+export const fillTemplate = (kind: MessageKind, values: string[]) => values.reduce((text, value, i) => text.replace(`{{${i + 1}}}`, () => clean(value)), TEMPLATES[kind].text)
 
 /** The first whole mobile number, with the country's code. Ten digits mean India. */
 export function whatsAppNumber(phones: string[]): string | null {
@@ -48,11 +58,11 @@ export async function graph<T>(token: string, path: string, body?: object): Prom
 }
 
 /** Sends one message and returns WhatsApp's name for it. */
-export async function sendTemplate({ token, phoneId }: WhatsAppKeys, to: string, values: string[]): Promise<string> {
+export async function sendTemplate({ token, phoneId }: WhatsAppKeys, kind: MessageKind, to: string, values: string[]): Promise<string> {
   const { messages } = await graph<{ messages: { id: string }[] }>(token, `/${phoneId}/messages`, {
     messaging_product: 'whatsapp', recipient_type: 'individual', to: `+${to}`, type: 'template',
     template: {
-      name: TEMPLATE.name, language: { code: TEMPLATE.language },
+      name: TEMPLATES[kind].name, language: { code: LANGUAGE },
       components: [{ type: 'body', parameters: values.map((value) => ({ type: 'text', text: clean(value) })) }],
     },
   })
@@ -61,15 +71,16 @@ export async function sendTemplate({ token, phoneId }: WhatsAppKeys, to: string,
 
 export interface TemplateState { status: string; category: string; rejected_reason?: string }
 
-export async function getTemplate({ token, accountId }: WhatsAppKeys): Promise<TemplateState | null> {
-  const { data } = await graph<{ data: (TemplateState & { name: string; language: string })[] }>(token, `/${accountId}/message_templates?name=${TEMPLATE.name}&fields=name,language,status,category,rejected_reason&limit=100`)
-  return data.find(({ name, language }) => name === TEMPLATE.name && language === TEMPLATE.language) ?? null
+export async function getTemplate({ token, accountId }: WhatsAppKeys, kind: MessageKind): Promise<TemplateState | null> {
+  const wanted = TEMPLATES[kind].name
+  const { data } = await graph<{ data: (TemplateState & { name: string; language: string })[] }>(token, `/${accountId}/message_templates?name=${wanted}&fields=name,language,status,category,rejected_reason&limit=100`)
+  return data.find(({ name, language }) => name === wanted && language === LANGUAGE) ?? null
 }
 
-export const createTemplate = ({ token, accountId }: WhatsAppKeys, school: string) =>
+export const createTemplate = ({ token, accountId }: WhatsAppKeys, kind: MessageKind, school: string) =>
   graph<TemplateState>(token, `/${accountId}/message_templates`, {
-    name: TEMPLATE.name, language: TEMPLATE.language, category: 'UTILITY', parameter_format: 'POSITIONAL',
-    components: [{ type: 'BODY', text: TEMPLATE.text, example: { body_text: [[clean(school), 'Anita Devi', 'Class 5 A', '12 January 2027']] } }],
+    name: TEMPLATES[kind].name, language: LANGUAGE, category: 'UTILITY', parameter_format: 'POSITIONAL',
+    components: [{ type: 'BODY', text: TEMPLATES[kind].text, example: { body_text: [[clean(school), ...TEMPLATES[kind].example]] } }],
   })
 
 // Errors -----------------------------------------------------------------------
@@ -102,10 +113,11 @@ const ACCOUNT: Record<number, string> = {
   132016: 'Meta has stopped the wording because parents reported it. Look in WhatsApp Manager.',
 }
 
-export function readRefusal({ code, message }: Pick<WhatsAppRefusal, 'code' | 'message'>): { kind: 'recipient' | 'later' | 'account'; text: string } {
+export function readRefusal({ code, message }: Pick<WhatsAppRefusal, 'code' | 'message'>): { kind: 'recipient' | 'later' | 'wording' | 'account'; text: string } {
   if (RECIPIENT[code]) return { kind: 'recipient', text: RECIPIENT[code] }
   if (LATER.has(code)) return { kind: 'later', text: 'WhatsApp is busy or has reached a limit. The portal tries again.' }
-  return { kind: 'account', text: ACCOUNT[code] ?? `Meta refused: ${message} (${code})`.slice(0, 400) }
+  // Trouble with one wording leaves messages with the other one alone.
+  return { kind: code >= 132000 && code < 133000 ? 'wording' : 'account', text: ACCOUNT[code] ?? `Meta refused: ${message} (${code})`.slice(0, 400) }
 }
 
 // Reports ----------------------------------------------------------------------

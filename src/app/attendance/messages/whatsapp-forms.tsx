@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { useAction } from '@/lib/use-action'
+import type { MessageKind } from '@/lib/whatsapp'
 import { checkTemplate, saveAccess, saveAppSecret, sendTest, setStudentMessages, setWhatsApp } from './actions'
 
 export function WhatsAppSwitch({ enabled, ready }: { enabled: boolean; ready: boolean }) {
@@ -48,25 +49,26 @@ export function AccessForm({ phoneId, accountId, saved }: { phoneId: string | nu
   )
 }
 
-export function TemplateCheck({ status }: { status: string | null }) {
+export function TemplateCheck({ kind, status }: { kind: MessageKind; status: string | null }) {
   const { message, pending, run } = useAction()
   return (
     <div className="space-y-3">
       <Message message={message} />
-      <Button variant="outline" disabled={pending} onClick={() => run(checkTemplate)}>{pending ? 'Asking Meta…' : status ? 'Check the approval' : 'Send to Meta for approval'}</Button>
+      <Button variant="outline" disabled={pending} onClick={() => run(() => checkTemplate(kind))}>{pending ? 'Asking Meta…' : status ? 'Check the approval' : 'Send to Meta for approval'}</Button>
     </div>
   )
 }
 
-export function TestMessage() {
+export function TestMessage({ kind }: { kind: MessageKind }) {
+  const id = `mobile-${kind}`
   const { message, pending, run } = useAction()
   return (
     <form className="space-y-4" onSubmit={(event) => {
       event.preventDefault()
       const data = new FormData(event.currentTarget)
-      run(() => sendTest(data))
+      run(() => sendTest(kind, data))
     }}>
-      <Field id="mobile" label="Send a test to your own mobile"><Input id="mobile" name="mobile" type="tel" autoComplete="tel" required /></Field>
+      <Field id={id} label="Send a test to your own mobile"><Input id={id} name="mobile" type="tel" autoComplete="tel" required /></Field>
       <Message message={message} />
       <Button variant="outline" disabled={pending}>{pending ? 'Sending…' : 'Send test'}</Button>
     </form>
@@ -99,7 +101,7 @@ export function StudentSwitch({ student, on }: { student: string; on: boolean })
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-6">
-        <Label htmlFor="student-whatsapp">Message the parent when absent</Label>
+        <Label htmlFor="student-whatsapp">Send WhatsApp messages to the parent</Label>
         <Switch id="student-whatsapp" checked={on} disabled={pending} onCheckedChange={(next) => run(() => setStudentMessages(student, next))} />
       </div>
       <Message message={message} />

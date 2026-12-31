@@ -5,7 +5,7 @@ the admin screen. The full specification is in [school-erp-windows-cloudflare-pr
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
 staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, teachers' remarks, staff leave, substitute teachers, parent-teacher meetings, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
 receipts, ID cards and certificates).
-From phase 5: daily backups, online fee payment and WhatsApp messages about absence.
+From phase 5: daily backups, online fee payment, and WhatsApp messages about absence and overdue fees.
 
 ## Set up on Windows
 
@@ -96,7 +96,7 @@ If parents pay online, compare the payments after the backup with the Razorpay d
 - It goes to the phone number on the student's record, or else to that of a parent account. The office sees next to each absent
   student whether the message was sent, or why not, and should call those parents.
 - Meta allows messages only to parents who agreed to them, so ask for this on the admission form. For a parent who says no, turn off
-  **Message the parent when absent** on the student's record.
+  **Send WhatsApp messages to the parent** on the student's record.
 - Meta charges the school for each message. A new account can write to 250 different people in 24 hours; Meta raises this later.
 - With the school's own domain, the portal can also show which messages were delivered and read.
 
@@ -204,6 +204,15 @@ If parents pay online, compare the payments after the backup with the Razorpay d
 - Only the super admin gives discounts, removes bills and sets a student's own amount.
 - **Collection** shows what was taken on any days, by cash, UPI, bank transfer and online, and by who took it.
 - Enter dues from before the portal with **Add a charge** in the student's fee account.
+
+### Reminders
+
+- **Fees**, **Reminders** lists every student with overdue bills. The office ticks whom to remind and sends the parents a WhatsApp
+  message with the amount and the date it is unpaid since. Nothing is sent without this.
+- It uses the same WhatsApp access as the absence messages, but the wording needs its own approval from Meta: the super admin sends it
+  under **Attendance**, **WhatsApp messages**. The absence messages need not be turned on.
+- A parent gets at most one reminder per student in 7 days. If the bills are paid before the message goes out, it is not sent.
+- Reminders go out between 7 am and 8 pm while internet access is on. One that could not go out within 3 days is given up.
 
 ### Online payment
 

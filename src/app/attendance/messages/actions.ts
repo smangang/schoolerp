@@ -1,17 +1,18 @@
 'use server'
 import { revalidatePath } from 'next/cache'
 import { isUuid } from '@/lib/admission-form'
-import { formatDate, today } from '@/lib/dates'
 import { createRateLimit } from '@/lib/rate-limit'
 import { sealSecret } from '@/lib/secret-box'
 import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 import type { ActionOutcome } from '@/lib/use-action'
-import { createTemplate, getTemplate, graph, readRefusal, sendTemplate, whatsAppNumber, WhatsAppRefusal, type TemplateState } from '@/lib/whatsapp'
+import { createTemplate, getTemplate, graph, readRefusal, sendTemplate, TEMPLATES, whatsAppNumber, WhatsAppRefusal, type MessageKind, type TemplateState } from '@/lib/whatsapp'
 import { getWhatsAppKeys } from '@/lib/whatsapp-sender'
 
 const REFUSED = { error: 'The change was not saved. Sign in again and retry.' }
 const NO_KEYS = { error: 'Save the WhatsApp access first.' }
+const STATUS_COLUMN: Record<MessageKind, string> = { absence: 'whatsapp_template_status', fees: 'whatsapp_fee_template_status' }
+const isKind = (kind: unknown): kind is MessageKind => typeof kind === 'string' && Object.hasOwn(TEMPLATES, kind)
 const mayTest = createRateLimit(5, 10 * 60_000)
 
 async function isAdmin() {
@@ -27,6 +28,7 @@ async function save(changes: Record<string, unknown>, done: string): Promise<Act
     return REFUSED
   }
   revalidatePath('/attendance', 'layout')
+  revalidatePath('/fees', 'layout')
   return { done }
 }
 
@@ -57,28 +59,26 @@ export async function saveAccess(form: FormData): Promise<ActionOutcome> {
     const { data } = await graph<{ data: { id: string; display_phone_number: string; verified_name?: string }[] }>(token, `/${accountId}/phone_numbers?fields=id,display_phone_number,verified_name&limit=100`)
     const number = data.find(({ id }) => id === phoneId)
     if (!number) return { error: 'This account has no number with that phone number ID. Copy both IDs again.' }
-    const template = await getTemplate(keys)
-    const approved = template?.status === 'APPROVED'
+    const [absence, fees] = await Promise.all([getTemplate(keys, 'absence'), getTemplate(keys, 'fees')])
     return await save({
       whatsapp_phone_id: phoneId, whatsapp_account_id: accountId, whatsapp_token: sealSecret(token), whatsapp_error: null,
       whatsapp_number: [number.display_phone_number, number.verified_name].filter(Boolean).join(', ').slice(0, 200),
-      whatsapp_template_status: template?.status ?? null, ...(!approved && { whatsapp_enabled: false }),
+      whatsapp_template_status: absence?.status ?? null, whatsapp_fee_template_status: fees?.status ?? null, ...(absence?.status !== 'APPROVED' && { whatsapp_enabled: false }),
     }, 'WhatsApp access saved.')
   } catch (error) {
     return explain('Trying the WhatsApp access', error)
   }
 }
 
-/** Sends the wording to Meta, or asks what became of it. */
-export async function checkTemplate(): Promise<ActionOutcome> {
-  if (!(await isAdmin())) return REFUSED
+/** Sends a wording to Meta, or asks what became of it. */
+export async function checkTemplate(kind: MessageKind): Promise<ActionOutcome> {
+  if (!(await isAdmin()) || !isKind(kind)) return REFUSED
   const keys = await getWhatsAppKeys()
   if (!keys) return NO_KEYS
   try {
-    const found = await getTemplate(keys)
-    const template = found ?? await createTemplate(keys, keys.school)
-    const approved = template.status === 'APPROVED'
-    const saved = await save({ whatsapp_template_status: template.status, ...(!approved && { whatsapp_enabled: false }) }, '')
+    const found = await getTemplate(keys, kind)
+    const template = found ?? await createTemplate(keys, kind, keys.school)
+    const saved = await save({ [STATUS_COLUMN[kind]]: template.status, ...(kind === 'absence' && template.status !== 'APPROVED' && { whatsapp_enabled: false }) }, '')
     if (saved.error) return saved
     const text = describeTemplate(template)
     if (template.status === 'APPROVED' || template.status === 'PENDING') return { done: found ? text : `Sent to Meta. ${text}` }
@@ -88,16 +88,16 @@ export async function checkTemplate(): Promise<ActionOutcome> {
   }
 }
 
-export async function sendTest(form: FormData): Promise<ActionOutcome> {
+export async function sendTest(kind: MessageKind, form: FormData): Promise<ActionOutcome> {
   const session = await getSession()
-  if (!session || !(await isAdmin())) return REFUSED
+  if (!session || !(await isAdmin()) || !isKind(kind)) return REFUSED
   const to = whatsAppNumber([String(form.get('mobile') ?? '')])
   if (!to) return { error: 'Enter a whole mobile number.' }
   const keys = await getWhatsAppKeys()
   if (!keys) return NO_KEYS
   if (!mayTest(session.id)) return { error: 'That was 5 tests. Wait 10 minutes.' }
   try {
-    await sendTemplate(keys, to, [keys.school, 'Test Student', 'Class 5 A', formatDate(today())])
+    await sendTemplate(keys, kind, to, [keys.school, ...TEMPLATES[kind].example])
     return { done: 'WhatsApp has taken the message. It should arrive within a minute.' }
   } catch (error) {
     return explain('Sending a WhatsApp test', error)

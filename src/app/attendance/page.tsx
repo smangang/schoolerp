@@ -36,7 +36,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     supabase.from('attendance').select('section_id, students!inner(id, full_name, roll_no, guardian_name, guardian_phone)', { count: 'exact' })
       .eq('date', day).eq('status', 'Absent').limit(MOST_ABSENT).returns<AbsentRow[]>(),
     teacher ? null : supabase.from('students').select('id', { count: 'exact', head: true }).eq('status', 'Active').is('section_id', null),
-    teacher ? null : supabase.from('outbound_queue').select('student_id, status, delivery, error').eq('day', day).limit(1000).returns<(MessageState & { student_id: string })[]>(),
+    teacher ? null : supabase.from('outbound_queue').select('student_id, status, delivery, error').eq('day', day).eq('kind', 'absence').limit(1000).returns<(MessageState & { student_id: string })[]>(),
     session?.role === 'super_admin' ? supabase.from('system_settings').select('whatsapp_enabled, whatsapp_error').maybeSingle<{ whatsapp_enabled: boolean; whatsapp_error: string | null }>() : null,
   ])
   const error = overview.error ?? absent.error ?? unplaced?.error ?? sent?.error ?? settings?.error

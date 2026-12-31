@@ -847,6 +847,35 @@ select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
 select pg_temp.check_count('parent sees no messages', 'select * from outbound_queue', 0);
 select pg_temp.check_refused('parent changes the choice themself', 'update students set whatsapp_off = true');
 
+-- Fee reminders
+reset role;
+delete from outbound_queue;
+update attendance set status = 'Present' where date = app.school_today();
+insert into fee_invoices (student_id, title, amount_due, due_date) values ('50000000-0000-0000-0000-000000000001', 'Old dues', 60, app.school_today() - 9), ('50000000-0000-0000-0000-000000000001', 'Coming', 1000, app.school_today()), ('50000000-0000-0000-0000-000000000002', 'Old dues', 5, app.school_today() - 1);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_refused('teacher reads who is overdue', 'select fee_reminder_list()');
+select pg_temp.check_refused('teacher reminds parents', $$select queue_fee_reminders('{50000000-0000-0000-0000-000000000001}')$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
+select pg_temp.check_refused('parent reads who is overdue', 'select fee_reminder_list()');
+select pg_temp.act_as(null, 'anon');
+select pg_temp.check_refused('visitor reads who is overdue', 'select fee_reminder_list()');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
+select pg_temp.check_missing('no reminders before Meta approves', $$select queue_fee_reminders('{50000000-0000-0000-0000-000000000001}')$$);
+reset role;
+update system_settings set whatsapp_fee_template_status = 'APPROVED', whatsapp_enabled = false;
+select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
+select pg_temp.check_count('what is not due yet is left out', $$select 1 from jsonb_array_elements(fee_reminder_list() -> 'students') r where r ->> 'id' = '50000000-0000-0000-0000-000000000001' and (r ->> 'amount')::numeric = (select sum(balance) from fee_invoices where student_id = '50000000-0000-0000-0000-000000000001' and due_date < (now() at time zone 'Asia/Kolkata')::date)$$, 1);
+select pg_temp.check_count('clerk reminds a parent', $$select 1 where queue_fee_reminders('{50000000-0000-0000-0000-000000000001}') = 1$$, 1);
+select pg_temp.check_count('not twice in a week', $$select 1 where queue_fee_reminders('{50000000-0000-0000-0000-000000000001}') = 0$$, 1);
+select pg_temp.act_as(null, 'service_role');
+select pg_temp.check_count('it goes out while absence messages are off', $$select 1 from claim_whatsapp() where kind = 'fees' and amount >= 60 and since is not null$$, 1);
+reset role;
+update outbound_queue set claimed_at = now() - interval '10 minutes';
+update fee_invoices set amount_paid = amount_due - discount where student_id = '50000000-0000-0000-0000-000000000001';
+select pg_temp.act_as(null, 'service_role');
+select pg_temp.check_count('nothing to a parent who has paid', 'select * from claim_whatsapp()', 0);
+select pg_temp.check_count('and it leaves the list', 'select * from outbound_queue', 0);
+
 select pg_temp.act_as('00000000-0000-0000-0000-000000000007');
 select pg_temp.check_count('former admin sees no settings', 'select id from system_settings', 0);
 select pg_temp.check_count('former admin sees no students', 'select * from students', 0);

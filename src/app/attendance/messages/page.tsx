@@ -6,21 +6,22 @@ import { getGatewayState } from '@/lib/gateway'
 import { getSchoolName, getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 import { cn } from '@/lib/utils'
-import { describeMessage, fillTemplate, type MessageState } from '@/lib/whatsapp'
+import { describeMessage, fillTemplate, TEMPLATES, type MessageKind, type MessageState } from '@/lib/whatsapp'
 import { getWhatsAppKeys, verifyToken } from '@/lib/whatsapp-sender'
 import { AccessForm, ReportSettings, TemplateCheck, TestMessage, WhatsAppSwitch } from './whatsapp-forms'
 
 export const metadata: Metadata = { title: 'WhatsApp messages' }
 const SHOWN = 200
+const KIND: Record<MessageKind, string> = { absence: 'Absent', fees: 'Fee reminder' }
 const link = 'text-primary underline underline-offset-4'
 
-interface Row extends MessageState { id: string; recipient: string; day: string; sent_at: string | null; students: { id: string; full_name: string; classes: { name: string }; sections: { section_name: string } | null } }
+interface Row extends MessageState { id: string; kind: MessageKind; recipient: string; day: string; sent_at: string | null; students: { id: string; full_name: string; classes: { name: string }; sections: { section_name: string } | null } }
 
 export default async function MessagesPage() {
   const role = (await getSession())?.role
   if (role !== 'super_admin' && role !== 'accountant') redirect('/attendance')
   const { data, error } = await (await createClient()).from('outbound_queue')
-    .select('id, recipient, day, status, delivery, error, sent_at, students!inner(id, full_name, classes(name), sections(section_name))')
+    .select('id, kind, recipient, day, status, delivery, error, sent_at, students!inner(id, full_name, classes(name), sections(section_name))')
     .order('day', { ascending: false }).order('created_at', { ascending: false }).order('id').limit(SHOWN).returns<Row[]>()
   if (error) throw new Error(`Reading the messages failed: ${error.message}`)
   const days = [...new Set(data.map(({ day }) => day))]
@@ -37,13 +38,13 @@ export default async function MessagesPage() {
                 {data.filter((row) => row.day === day).map((row) => (
                   <li key={row.id} className="px-4 py-3 break-words">
                     <Link href={`/admin/students/${row.students.id}`} className={cn(link, 'font-semibold')}>{row.students.full_name}</Link> <span className="text-muted-foreground">{row.students.classes.name} {row.students.sections?.section_name}</span>
-                    <p className={row.status === 'Failed' ? 'text-destructive' : row.status === 'Queued' ? 'text-wait' : 'text-muted-foreground'}>{describeMessage(row)}</p>
+                    <p className={row.status === 'Failed' ? 'text-destructive' : row.status === 'Queued' ? 'text-wait' : 'text-muted-foreground'}>{KIND[row.kind]}. {describeMessage(row)}</p>
                     {row.sent_at && <p className="text-base text-muted-foreground">{formatDateTime(row.sent_at)} to +{row.recipient}</p>}
                   </li>
                 ))}
               </ul>
             </section>
-          )) : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">When a student is marked absent, the message to the parent is listed here.</p>}
+          )) : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">Messages to parents about absence and overdue fees are listed here.</p>}
           {data.length === SHOWN && <p className="text-muted-foreground">Only the last {SHOWN} are listed.</p>}
         </div>
         {role === 'super_admin' && <Settings />}
@@ -52,20 +53,23 @@ export default async function MessagesPage() {
   )
 }
 
-interface Saved { whatsapp_enabled: boolean; whatsapp_phone_id: string | null; whatsapp_account_id: string | null; has_whatsapp_app_secret: boolean; whatsapp_number: string | null; whatsapp_template_status: string | null; whatsapp_error: string | null }
+interface Saved { whatsapp_enabled: boolean; whatsapp_phone_id: string | null; whatsapp_account_id: string | null; has_whatsapp_app_secret: boolean; whatsapp_number: string | null; whatsapp_template_status: string | null; whatsapp_fee_template_status: string | null; whatsapp_error: string | null }
 const STATUS: Record<string, string> = { APPROVED: 'Approved by Meta', PENDING: 'Waiting for Meta', REJECTED: 'Not approved by Meta' }
 
 async function Settings() {
   const [{ data, error }, keys, gateway, school] = await Promise.all([
-    (await createClient()).from('system_settings').select('whatsapp_enabled, whatsapp_phone_id, whatsapp_account_id, has_whatsapp_app_secret, whatsapp_number, whatsapp_template_status, whatsapp_error').single<Saved>(),
+    (await createClient()).from('system_settings').select('whatsapp_enabled, whatsapp_phone_id, whatsapp_account_id, has_whatsapp_app_secret, whatsapp_number, whatsapp_template_status, whatsapp_fee_template_status, whatsapp_error').single<Saved>(),
     getWhatsAppKeys(), getGatewayState(), getSchoolName(),
   ])
   if (error) throw new Error(`Reading the WhatsApp settings failed: ${error.message}`)
-  const status = data.whatsapp_template_status, approved = status === 'APPROVED'
+  const wordings = [
+    { kind: 'absence', title: 'Wording for absence', status: data.whatsapp_template_status },
+    { kind: 'fees', title: 'Wording for fee reminders', status: data.whatsapp_fee_template_status },
+  ] as const
   return (
     <aside className="space-y-10">
       <section className="space-y-3">
-        <WhatsAppSwitch enabled={data.whatsapp_enabled} ready={Boolean(keys) && approved} />
+        <WhatsAppSwitch enabled={data.whatsapp_enabled} ready={Boolean(keys) && data.whatsapp_template_status === 'APPROVED'} />
         {data.whatsapp_enabled && !gateway?.online_access_enabled && <p className="font-semibold text-wait">Nothing is sent while internet access is off. <Link href="/admin/settings/internet" className={link}>Internet gateway</Link></p>}
         {data.whatsapp_error && <p className="font-semibold text-destructive">{data.whatsapp_error}</p>}
         {data.whatsapp_phone_id && !keys && <p className="font-semibold text-destructive">The saved access token cannot be opened on this PC. Enter it again.</p>}
@@ -76,13 +80,16 @@ async function Settings() {
         <p className="mb-4">In Meta’s developer dashboard, open your app, then WhatsApp, API Setup for the two IDs. Make the token for a system user in Business settings, with the permissions whatsapp_business_messaging and whatsapp_business_management.</p>
         <AccessForm phoneId={data.whatsapp_phone_id} accountId={data.whatsapp_account_id} saved={Boolean(keys)} />
       </section>
-      <section aria-labelledby="wording">
-        <h2 id="wording" className="mb-2 text-xl font-bold">Wording</h2>
-        <p className="mb-3 border-l-4 border-input bg-card px-4 py-3">{fillTemplate([school, 'Anita Devi', 'Class 5 A', '12 January 2027'])}</p>
-        {status && <p className={cn('mb-3 font-semibold', approved ? 'text-open' : 'text-wait')}>{STATUS[status] ?? `Meta says: ${status.toLowerCase()}`}</p>}
-        {keys ? <TemplateCheck status={status} /> : <p className="text-muted-foreground">Save the access first, then send this to Meta for approval.</p>}
-        {keys && approved && <div className="mt-6"><TestMessage /></div>}
-      </section>
+      {wordings.map(({ kind, title, status }) => (
+        <section key={kind} aria-labelledby={kind}>
+          <h2 id={kind} className="mb-2 text-xl font-bold">{title}</h2>
+          <p className="mb-3 border-l-4 border-input bg-card px-4 py-3">{fillTemplate(kind, [school, ...TEMPLATES[kind].example])}</p>
+          {status && <p className={cn('mb-3 font-semibold', status === 'APPROVED' ? 'text-open' : 'text-wait')}>{STATUS[status] ?? `Meta says: ${status.toLowerCase()}`}</p>}
+          {keys ? <TemplateCheck kind={kind} status={status} /> : <p className="text-muted-foreground">Save the access first, then send this to Meta for approval.</p>}
+          {keys && status === 'APPROVED' && <div className="mt-6"><TestMessage kind={kind} /></div>}
+          {kind === 'fees' && status === 'APPROVED' && <p className="mt-4">Send reminders under <Link href="/fees/reminders" className={link}>Fees, Reminders</Link>.</p>}
+        </section>
+      ))}
       <section aria-labelledby="reports">
         <h2 id="reports" className="mb-2 text-xl font-bold">Delivery reports</h2>
         {gateway?.tunnel_mode === 'NAMED_TUNNEL' && gateway.custom_domain ? (

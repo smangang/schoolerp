@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { describeMessage, fillTemplate, readRefusal, readReports, TEMPLATE, whatsAppNumber } from './whatsapp.ts'
+import { describeMessage, fillTemplate, readRefusal, readReports, TEMPLATES, whatsAppNumber } from './whatsapp.ts'
 
 test('numbers get the code of India unless they have their own', () => {
   assert.equal(whatsAppNumber(['98765 43210']), '919876543210')
@@ -12,10 +12,12 @@ test('numbers get the code of India unless they have their own', () => {
 })
 
 test('the wording keeps Meta’s rules', () => {
-  assert.ok(!/^\{\{|\}\}$/.test(TEMPLATE.text))
-  assert.deepEqual(TEMPLATE.text.match(/\{\{\d\}\}/g), ['{{1}}', '{{2}}', '{{3}}', '{{4}}'])
-  assert.match(TEMPLATE.name, /^[a-z0-9_]+$/)
-  const text = fillTemplate(['My\nSchool', 'A  $& B', 'Class 1', '1 May 2027'])
+  for (const { name, text, example } of Object.values(TEMPLATES)) {
+    assert.ok(!/^\{\{|\}\}$/.test(text))
+    assert.deepEqual(text.match(/\{\{\d\}\}/g), ['', ...example].map((_, i) => `{{${i + 1}}}`))
+    assert.match(name, /^[a-z0-9_]+$/)
+  }
+  const text = fillTemplate('absence', ['My\nSchool', 'A  $& B', 'Class 1', '1 May 2027'])
   assert.ok(text.startsWith('Attendance message from My School: A $& B of Class 1 was marked absent on 1 May 2027.'))
 })
 
@@ -23,6 +25,7 @@ test('refusals are about one parent, a busy moment or the whole account', () => 
   assert.equal(readRefusal({ code: 131026, message: '' }).kind, 'recipient')
   assert.equal(readRefusal({ code: 130429, message: '' }).kind, 'later')
   assert.equal(readRefusal({ code: 190, message: '' }).kind, 'account')
+  assert.equal(readRefusal({ code: 132001, message: '' }).kind, 'wording')
   assert.deepEqual(readRefusal({ code: 99999, message: 'Odd' }), { kind: 'account', text: 'Meta refused: Odd (99999)' })
 })
 
