@@ -35,8 +35,9 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
   if (filter) query = query.or(filter)
   else if (show === 'all') query = query.eq('status', 'Active')
   else query = query.gt(show === 'overdue' ? 'overdue' : 'balance', 0)
-  const [classes, { data, count, error }, totals] = await Promise.all([
+  const [classes, { data, count, error }, totals, refunds] = await Promise.all([
     getClassOptions(), query.returns<Account[]>(), supabase.rpc('fee_totals').single<{ balance: number; overdue: number; students: number }>(),
+    supabase.from('online_payment_list').select('id', { count: 'exact', head: true }).gt('to_refund', 0),
   ])
   // Asking for a page past the end is an error to PostgREST and an empty list to people.
   if (error && error.code !== 'PGRST103') throw new Error(`Reading fee accounts failed: ${error.message}`)
@@ -53,6 +54,8 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
           <Link href="/fees/structure" className={buttonVariants({ variant: 'outline' })}>Fee amounts</Link>
           <Link href="/fees/bills" className={buttonVariants({ variant: 'outline' })}>Make bills</Link>
           <Link href="/fees/collection" className={buttonVariants({ variant: 'outline' })}>Collection</Link>
+          <Link href="/fees/reminders" className={buttonVariants({ variant: 'outline' })}>Reminders</Link>
+          <Link href="/fees/online" className={buttonVariants({ variant: 'outline' })}>Online payments</Link>
         </div>
       </div>
       <p className="mb-6">
@@ -60,6 +63,7 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
           ? <><strong>{money(totals.data.balance)}</strong> owed by {totals.data.students === 1 ? '1 student' : `${totals.data.students} students`}{totals.data.overdue > 0 && <>, of which <strong>{money(totals.data.overdue)}</strong> is overdue</>}.</>
           : 'Nobody owes anything.'}
       </p>
+      {Boolean(refunds.count) && <p className="mb-6 border-l-4 border-wait bg-card px-4 py-3">{refunds.count === 1 ? 'One online payment has' : `${refunds.count} online payments have`} money to give back. <Link href="/fees/online" className="font-semibold text-primary underline underline-offset-4">Open Online payments</Link></p>}
       <form role="search" className="mb-6 grid gap-3 sm:grid-cols-[1fr_12rem_11rem_auto]">
         <Input name="q" type="search" defaultValue={search} autoFocus aria-label="Search by name, admission number or phone" placeholder="Name, admission number or phone" maxLength={100} />
         <Select name="place" aria-label="Class" defaultValue={place}>

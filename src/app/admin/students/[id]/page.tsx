@@ -7,6 +7,7 @@ import { today } from '@/lib/dates'
 import { getSession } from '@/lib/session'
 import type { StudentInput, StudentStatus } from '@/lib/students'
 import { createClient } from '@/lib/supabase/server'
+import { StudentSwitch } from '@/app/attendance/messages/whatsapp-forms'
 import { FeeSummary } from './fee-summary'
 import { AttendanceSummary } from './attendance-summary'
 import { Papers } from './papers'
@@ -17,14 +18,14 @@ import { EditStudent } from './edit-student'
 
 export const metadata: Metadata = { title: 'Student' }
 
-export type StudentRecord = StudentInput & { id: string; status: StudentStatus; photo_path: string | null; admission_id: string | null }
+export type StudentRecord = StudentInput & { id: string; status: StudentStatus; photo_path: string | null; admission_id: string | null; whatsapp_off: boolean }
 
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   if (!isUuid(id)) notFound()
   const [{ data }, classes, session] = await Promise.all([
     (await createClient()).from('students')
-      .select('id, full_name, admission_no, class_id, section_id, roll_no, dob, gender, blood_group, guardian_name, guardian_phone, guardian_email, address, status, photo_path, admission_id')
+      .select('id, full_name, admission_no, class_id, section_id, roll_no, dob, gender, blood_group, guardian_name, guardian_phone, guardian_email, address, status, photo_path, admission_id, whatsapp_off')
       .eq('id', id).maybeSingle<StudentRecord>(),
     getClassOptions(),
     getSession(),
@@ -40,6 +41,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
         <Papers studentId={id} status={data.status} />
         <FeeSummary studentId={id} />
         <AttendanceSummary studentId={id} />
+        {data.status === 'Active' && <StudentSwitch student={id} on={!data.whatsapp_off} />}
         {session?.role === 'super_admin' && <Remarks studentId={id} />}
       </EditStudent>
     </main>

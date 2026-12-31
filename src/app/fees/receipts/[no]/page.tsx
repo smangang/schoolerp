@@ -33,7 +33,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ no: st
         <a href={`/fees/receipts/${receipt.receipt_no}/pdf`} target="_blank" className={buttonVariants()}>Print receipt</a>
         <Link href="/fees" className={buttonVariants({ variant: 'outline' })}>Next student</Link>
       </div>
-      {session?.role === 'super_admin' && !receipt.cancelled_at && <CancelReceipt no={receipt.receipt_no} />}
+      {session?.role === 'super_admin' && !receipt.cancelled_at && <CancelReceipt no={receipt.receipt_no} online={receipt.payment_mode === 'Razorpay'} />}
     </main>
   )
 }
