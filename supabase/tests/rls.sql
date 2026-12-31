@@ -891,6 +891,55 @@ select pg_temp.check_refused('clerk sends backups elsewhere', $$update system_se
 select pg_temp.act_as(null, 'service_role');
 select pg_temp.check_allowed('service records a copy', 'update backup_runs set cloud_at = now()');
 
+\echo Next school year
+reset role;
+select set_config('request.jwt.claims', '{}', true);
+delete from backup_runs;
+update academic_years set is_current = false;
+insert into academic_years (id, name, start_date, end_date, is_current) values ('10000000-0000-0000-0000-000000000021', 'Now', '2099-04-01', '2100-03-31', true), ('10000000-0000-0000-0000-000000000022', 'Then', '2100-04-01', '2101-03-31', false);
+-- Only these two classes, with T2 as the last one.
+update students set status = 'Alumni' where id not in ('50000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000002');
+update classes set sort_order = 1000 where id = '20000000-0000-0000-0000-000000000001';
+update classes set sort_order = 1001 where id = '20000000-0000-0000-0000-000000000002';
+update students set status = 'Active', class_id = '20000000-0000-0000-0000-000000000001', section_id = '30000000-0000-0000-0000-000000000001', roll_no = 7 where id = '50000000-0000-0000-0000-000000000001';
+update students set status = 'Active', class_id = '20000000-0000-0000-0000-000000000002', section_id = '30000000-0000-0000-0000-000000000002', roll_no = 7 where id = '50000000-0000-0000-0000-000000000002';
+insert into homework (class_id, section_id, subject_id, teacher_id, title, assigned_on) values ('20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', 'Old work', app.school_today() - 3);
+delete from attendance;
+insert into attendance (student_id, date, status) values ('50000000-0000-0000-0000-000000000002', app.school_today() - 1, 'Present');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
+select pg_temp.check_refused('clerk reads the plan', 'select next_year_plan()');
+select pg_temp.check_refused('clerk starts the next year', $$select start_next_year('10000000-0000-0000-0000-000000000022', true, 1, 0, 1)$$);
+select pg_temp.check_refused('clerk undoes a move', 'select undo_next_year()');
+select pg_temp.check_refused('clerk reads the moves directly', 'select * from year_moves');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_refused('teacher keeps a student back', $$select choose_next_students('10000000-0000-0000-0000-000000000022', '{50000000-0000-0000-0000-000000000001}', 'stay')$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_count('usually one class up, and out after the last', $$select 1 where next_year_plan() -> 'plan' @> '{"up": 1, "stay": 0, "leave": 1}'$$, 1);
+select choose_next_students('10000000-0000-0000-0000-000000000022', '{50000000-0000-0000-0000-000000000002}', 'stay');
+select pg_temp.check_count('one stays', $$select 1 where next_year_plan() -> 'plan' @> '{"up": 1, "stay": 1, "leave": 0}'$$, 1);
+select pg_temp.check_missing('plan for another year', $$select choose_next_students('10000000-0000-0000-0000-000000000021', '{50000000-0000-0000-0000-000000000002}', 'stay')$$);
+do $$ begin
+  begin perform start_next_year('10000000-0000-0000-0000-000000000022', true, 1, 1, 0); raise exception 'FAIL moved without a backup'; exception when sqlstate 'NY001' then null; end;
+end $$;
+reset role;
+insert into backup_runs (started_at, finished_at, file_name) values (now(), now(), 'x');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+do $$ begin
+  begin perform start_next_year('10000000-0000-0000-0000-000000000022', true, 1, 0, 1); raise exception 'FAIL moved with an old plan'; exception when sqlstate 'NY002' then null; end;
+end $$;
+select start_next_year('10000000-0000-0000-0000-000000000022', true, 1, 1, 0);
+select pg_temp.check_count('both are in the last class, numbered by name', $$select 1 from students where section_id = '30000000-0000-0000-0000-000000000002' and status = 'Active' and (full_name, roll_no) in (select full_name, row_number() over (order by lower(full_name)) from students where section_id = '30000000-0000-0000-0000-000000000002' and status = 'Active')$$, 2);
+select pg_temp.check_count('the year has changed', $$select 1 from academic_years where is_current and name = 'Then'$$, 1);
+select pg_temp.check_count('yesterday lists only who was marked', $$select * from attendance_sheet('30000000-0000-0000-0000-000000000002', (now() at time zone 'Asia/Kolkata')::date - 1)$$, 1);
+select pg_temp.check_count('today lists both', $$select * from attendance_sheet('30000000-0000-0000-0000-000000000002', (now() at time zone 'Asia/Kolkata')::date)$$, 2);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
+select pg_temp.check_count('no old homework for the new class', $$select * from homework where assigned_on < (now() at time zone 'Asia/Kolkata')::date$$, 0);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_count('undone', 'select 1 where undo_next_year() = 0', 1);
+select pg_temp.check_count('everyone is back with the old number', $$select 1 from students where roll_no = 7 and (id, section_id) in (('50000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001'), ('50000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000002'))$$, 2);
+select pg_temp.check_count('the old year is back, and the plan too', $$select 1 where next_year_plan() @> '{"year": {"name": "Now"}, "plan": {"up": 1, "stay": 1}}'$$, 1);
+select pg_temp.check_missing('nothing to undo twice', 'select undo_next_year()');
+
 select pg_temp.act_as('00000000-0000-0000-0000-000000000007');
 select pg_temp.check_count('former admin sees no settings', 'select id from system_settings', 0);
 select pg_temp.check_count('former admin sees no students', 'select * from students', 0);
