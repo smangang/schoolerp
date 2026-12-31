@@ -1,0 +1,134 @@
+import { mobileDigits } from './sign-in.ts'
+
+const API = 'https://graph.facebook.com/v27.0'
+
+export interface WhatsAppKeys { token: string; phoneId: string; accountId: string }
+
+/** The wording Meta approves. {{1}} is the school, {{2}} the student, {{3}} the class and {{4}} the date. */
+export const TEMPLATE = {
+  name: 'student_absent',
+  language: 'en',
+  text: 'Attendance message from {{1}}: {{2}} of {{3}} was marked absent on {{4}}. If you did not expect this, please contact the school office.',
+}
+
+/** WhatsApp refuses line breaks and long gaps inside a value. */
+const clean = (value: string) => value.replace(/\s+/g, ' ').trim().slice(0, 200) || '-'
+export const fillTemplate = (values: string[]) => values.reduce((text, value, i) => text.replace(`{{${i + 1}}}`, () => clean(value)), TEMPLATE.text)
+
+/** The first whole mobile number, with the country's code. Ten digits mean India. */
+export function whatsAppNumber(phones: string[]): string | null {
+  for (const phone of phones) {
+    const digits = mobileDigits(phone)
+    if (digits) return digits.length === 10 ? `91${digits}` : digits
+  }
+  return null
+}
+
+/** Meta said no. Any other error means that it could not be reached. */
+export class WhatsAppRefusal extends Error {
+  code: number
+  constructor(code: number, message: string) {
+    super(message)
+    this.code = code
+  }
+}
+
+export async function graph<T>(token: string, path: string, body?: object): Promise<T> {
+  const response = await fetch(API + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { authorization: `Bearer ${token}`, ...(body && { 'content-type': 'application/json' }) },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(15_000),
+    cache: 'no-store',
+  })
+  const answer = await response.json().catch(() => null)
+  if (response.ok && answer) return answer as T
+  if (typeof answer?.error?.code !== 'number') throw new Error(`Meta answered ${response.status}`)
+  throw new WhatsAppRefusal(answer.error.code, answer.error.error_data?.details ?? answer.error.message ?? `Meta answered ${response.status}`)
+}
+
+/** Sends one message and returns WhatsApp's name for it. */
+export async function sendTemplate({ token, phoneId }: WhatsAppKeys, to: string, values: string[]): Promise<string> {
+  const { messages } = await graph<{ messages: { id: string }[] }>(token, `/${phoneId}/messages`, {
+    messaging_product: 'whatsapp', recipient_type: 'individual', to: `+${to}`, type: 'template',
+    template: {
+      name: TEMPLATE.name, language: { code: TEMPLATE.language },
+      components: [{ type: 'body', parameters: values.map((value) => ({ type: 'text', text: clean(value) })) }],
+    },
+  })
+  return messages[0].id
+}
+
+export interface TemplateState { status: string; category: string; rejected_reason?: string }
+
+export async function getTemplate({ token, accountId }: WhatsAppKeys): Promise<TemplateState | null> {
+  const { data } = await graph<{ data: (TemplateState & { name: string; language: string })[] }>(token, `/${accountId}/message_templates?name=${TEMPLATE.name}&fields=name,language,status,category,rejected_reason&limit=100`)
+  return data.find(({ name, language }) => name === TEMPLATE.name && language === TEMPLATE.language) ?? null
+}
+
+export const createTemplate = ({ token, accountId }: WhatsAppKeys, school: string) =>
+  graph<TemplateState>(token, `/${accountId}/message_templates`, {
+    name: TEMPLATE.name, language: TEMPLATE.language, category: 'UTILITY', parameter_format: 'POSITIONAL',
+    components: [{ type: 'BODY', text: TEMPLATE.text, example: { body_text: [[clean(school), 'Anita Devi', 'Class 5 A', '12 January 2027']] } }],
+  })
+
+// Errors -----------------------------------------------------------------------
+
+/** Trouble with this one number. Trying again does not help. */
+const RECIPIENT: Record<number, string> = {
+  131026: 'This number is not on WhatsApp or cannot get the message',
+  130403: 'The parent has blocked the school’s number',
+  131050: 'The parent has stopped these messages',
+  131021: 'This is the school’s own WhatsApp number',
+  131030: 'A test account only sends to numbers added in Meta’s dashboard',
+  130497: 'WhatsApp does not allow messages to this country',
+  137000: 'This number has changed hands. Check it with the parent',
+}
+const LATER = new Set([1, 2, 4, 80007, 130429, 131000, 131016, 131048, 131049, 131056, 131057, 131064, 133004])
+/** Trouble that stops every message until someone puts it right. */
+const ACCOUNT: Record<number, string> = {
+  0: 'The access token is no longer valid. Save a new one.',
+  190: 'The access token is no longer valid. Save a new one.',
+  3: 'The access token may not send messages. Make one with the WhatsApp permissions.',
+  10: 'The access token may not send messages. Make one with the WhatsApp permissions.',
+  200: 'The access token may not send messages. Make one with the WhatsApp permissions.',
+  368: 'Meta has restricted the school’s WhatsApp account. Look in WhatsApp Manager.',
+  131031: 'Meta has restricted the school’s WhatsApp account. Look in WhatsApp Manager.',
+  131042: 'Meta could not charge the school’s account. Check the payment method in WhatsApp Manager.',
+  131045: 'The school’s number is not registered for WhatsApp. Finish that in WhatsApp Manager.',
+  133010: 'The school’s number is not registered for WhatsApp. Finish that in WhatsApp Manager.',
+  132001: 'Meta has not approved the wording, or it was deleted. Check the approval again.',
+  132015: 'Meta has paused the wording because parents reported it. Look in WhatsApp Manager.',
+  132016: 'Meta has stopped the wording because parents reported it. Look in WhatsApp Manager.',
+}
+
+export function readRefusal({ code, message }: Pick<WhatsAppRefusal, 'code' | 'message'>): { kind: 'recipient' | 'later' | 'account'; text: string } {
+  if (RECIPIENT[code]) return { kind: 'recipient', text: RECIPIENT[code] }
+  if (LATER.has(code)) return { kind: 'later', text: 'WhatsApp is busy or has reached a limit. The portal tries again.' }
+  return { kind: 'account', text: ACCOUNT[code] ?? `Meta refused: ${message} (${code})`.slice(0, 400) }
+}
+
+// Reports ----------------------------------------------------------------------
+
+export interface Report { id: string; status: string; error: string | null }
+
+/** What a notification from Meta says about messages sent earlier. */
+export function readReports(body: string): Report[] {
+  try {
+    /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+    const statuses: any[] = (JSON.parse(body).entry ?? []).flatMap((entry: any) => (entry.changes ?? []).flatMap((change: any) => change.value?.statuses ?? []))
+    return statuses.filter(({ id, status }) => typeof id === 'string' && ['delivered', 'read', 'failed'].includes(status))
+      .map(({ id, status, errors }) => ({ id, status, error: status === 'failed' ? readRefusal({ code: errors?.[0]?.code ?? -1, message: errors?.[0]?.title ?? 'not delivered' }).text : null }))
+  } catch {
+    return []
+  }
+}
+
+export interface MessageState { status: 'Queued' | 'Sent' | 'Failed'; delivery: 'delivered' | 'read' | null; error: string | null }
+
+/** "Message read", "Not sent: …" */
+export function describeMessage({ status, delivery, error }: MessageState): string {
+  if (status === 'Failed') return `No message: ${error ?? 'unknown reason'}`
+  if (status === 'Queued') return error ? `Message waiting: ${error}` : 'Message waiting'
+  return delivery === 'read' ? 'Message read' : delivery === 'delivered' ? 'Message delivered' : 'Message sent'
+}

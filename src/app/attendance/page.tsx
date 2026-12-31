@@ -4,6 +4,7 @@ import { describeCounts, pickDay } from '@/lib/attendance'
 import { formatDate, today } from '@/lib/dates'
 import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
+import { describeMessage, type MessageState } from '@/lib/whatsapp'
 import { DayForm } from './day-form'
 
 export const metadata: Metadata = { title: 'Attendance' }
@@ -30,19 +31,22 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const day = pickDay((await searchParams).date)
   const [session, supabase] = await Promise.all([getSession(), createClient()])
   const teacher = session?.role === 'teacher'
-  const [overview, absent, unplaced] = await Promise.all([
+  const [overview, absent, unplaced, sent, settings] = await Promise.all([
     supabase.rpc('attendance_overview', { day }).returns<Overview[]>(),
     supabase.from('attendance').select('section_id, students!inner(id, full_name, roll_no, guardian_name, guardian_phone)', { count: 'exact' })
       .eq('date', day).eq('status', 'Absent').limit(MOST_ABSENT).returns<AbsentRow[]>(),
     teacher ? null : supabase.from('students').select('id', { count: 'exact', head: true }).eq('status', 'Active').is('section_id', null),
+    teacher ? null : supabase.from('outbound_queue').select('student_id, status, delivery, error').eq('day', day).limit(1000).returns<(MessageState & { student_id: string })[]>(),
+    session?.role === 'super_admin' ? supabase.from('system_settings').select('whatsapp_enabled, whatsapp_error').maybeSingle<{ whatsapp_enabled: boolean; whatsapp_error: string | null }>() : null,
   ])
-  const error = overview.error ?? absent.error ?? unplaced?.error
+  const error = overview.error ?? absent.error ?? unplaced?.error ?? sent?.error ?? settings?.error
   if (error) throw new Error(`Reading attendance failed: ${error.message}`)
   const all = overview.data as unknown as Overview[]
   // A section with nobody in it has no register to take.
   const sections = all.filter((row) => row.students || taken(row))
   const waiting = sections.filter((row) => !taken(row)).length
   const absentRows = absent.data ?? []
+  const messages = new Map(sent?.data?.map((row) => [row.student_id, row]))
   const groups = sections
     .map((row) => ({
       row,
@@ -66,6 +70,9 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         </div>
         <DayForm day={day} />
       </div>
+      {settings?.data?.whatsapp_enabled && settings.data.whatsapp_error && (
+        <p className="mb-6 border-l-4 border-closed bg-card px-4 py-3">WhatsApp messages are not going out. {settings.data.whatsapp_error} <Link href="/attendance/messages" className="font-semibold text-primary underline underline-offset-4">Open WhatsApp messages</Link></p>
+      )}
 
       {sections.length ? (
         <div className="grid items-start gap-x-14 gap-y-10 md:grid-cols-[1fr_20rem]">
@@ -115,12 +122,14 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                           ? <a href={`tel:${person.guardian_phone.replace(/[^\d+]/g, '')}`} className="whitespace-nowrap text-primary underline underline-offset-4">{person.guardian_phone}</a>
                           : 'No phone number'}
                       </span>
+                      {messages.has(person.id) && <span className={messages.get(person.id)!.status === 'Failed' ? 'block text-destructive' : 'block text-muted-foreground'}>{describeMessage(messages.get(person.id)!)}</span>}
                     </li>
                   ))}
                 </ul>
               </div>
             )) : <p className="text-muted-foreground">{waiting === sections.length ? 'Names appear here as sections are marked.' : 'Nobody so far.'}</p>}
             {(absent.count ?? 0) > MOST_ABSENT && <p>Only the first {MOST_ABSENT} of {absent.count} are listed.</p>}
+            {!teacher && <p className="mt-4"><Link href="/attendance/messages" className="text-primary underline underline-offset-4">WhatsApp messages</Link></p>}
           </section>
         </div>
       ) : (

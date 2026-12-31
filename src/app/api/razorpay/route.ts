@@ -1,5 +1,6 @@
 import { getRazorpayKeys, settleOrder } from '@/lib/online-payments'
-import { isSigned, paidOrder } from '@/lib/razorpay'
+import { paidOrder } from '@/lib/razorpay'
+import { isSigned } from '@/lib/signature'
 
 /** Razorpay calls this when a payment arrives. It only says which order to look at: the rest is asked from Razorpay itself. */
 export async function POST(request: Request) {

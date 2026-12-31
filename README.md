@@ -5,7 +5,7 @@ the admin screen. The full specification is in [school-erp-windows-cloudflare-pr
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
 staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, teachers' remarks, staff leave, substitute teachers, parent-teacher meetings, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
 receipts, ID cards and certificates).
-Daily backups and online fee payment are here early, from phase 5.
+From phase 5: daily backups, online fee payment and WhatsApp messages about absence.
 
 ## Set up on Windows
 
@@ -51,7 +51,7 @@ After changing the code, run `start-school-server.bat` again. It rebuilds the po
 
 To put a backup back, double-click `restore-backup.bat` on the server PC. It asks which one, first saves the portal as it is
 now, and leaves internet access off. On a new PC, run `start-school-server.bat` first and copy the file into the `backups`
-folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel token and the Razorpay keys have to be entered again.
+folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel token, the Razorpay keys and the WhatsApp access have to be entered again.
 If parents pay online, compare the payments after the backup with the Razorpay dashboard: the restored portal does not know them.
 
 ## Staff accounts
@@ -83,10 +83,22 @@ If parents pay online, compare the payments after the backup with the Razorpay d
 - Teachers sign in on a phone and land on **Attendance**. Everyone starts as present, so they tap only who is absent, late or
   on leave, then save. Class teachers and teachers of the class's subjects can mark a section.
 - Teachers can correct the last 7 days. The super admin can correct any day, or clear a register taken by mistake.
-- The office sees which sections are not marked yet and who is absent, with the parent's phone number. The portal does not
-  message parents yet.
+- The office sees which sections are not marked yet and who is absent, with the parent's phone number.
 - **Month register** shows a whole month for a section and prints on A4. A day nobody marked, such as a holiday, does not
   count. Late counts as attended and leave does not.
+
+### WhatsApp messages
+
+- When a student is marked absent, the parent gets a WhatsApp message through Meta's Cloud API. It goes out 10 minutes after the
+  register is saved, so a mistake can be corrected first, and only on the same day between 7 am and 8 pm. Internet access must be on.
+- The super admin sets it up under **Attendance**, **WhatsApp messages**: save the two IDs and the access token from Meta, send the
+  wording to Meta for approval, which can take a day, send a test, and then turn it on.
+- It goes to the phone number on the student's record, or else to that of a parent account. The office sees next to each absent
+  student whether the message was sent, or why not, and should call those parents.
+- Meta allows messages only to parents who agreed to them, so ask for this on the admission form. For a parent who says no, turn off
+  **Message the parent when absent** on the student's record.
+- Meta charges the school for each message. A new account can write to 250 different people in 24 hours; Meta raises this later.
+- With the school's own domain, the portal can also show which messages were delivered and read.
 
 ## Timetable
 

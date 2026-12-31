@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { test } from 'node:test'
-import { isCheckoutSigned, isKeyId, isSigned, isTestKey, paidOrder, readPayments, toPaise } from './razorpay.ts'
+import { isCheckoutSigned, isKeyId, isTestKey, paidOrder, readPayments, toPaise } from './razorpay.ts'
 import { openSecret, sealSecret } from './secret-box.ts'
+import { isSigned } from './signature.ts'
 
 const sign = (text: string, secret: string) => createHmac('sha256', secret).update(text).digest('hex')
 const payment = (status: string, currency = 'INR') => ({ id: `pay_${status}`, status, currency, amount: 50000, amount_refunded: 0 })

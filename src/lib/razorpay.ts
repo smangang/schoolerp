@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { isSigned } from './signature.ts'
 
 const API = 'https://api.razorpay.com/v1'
 
@@ -13,12 +13,6 @@ export interface CheckoutAnswer { razorpay_payment_id: string; razorpay_order_id
 export const toPaise = (rupees: number) => Math.round(rupees * 100)
 export const isTestKey = (keyId: string) => keyId.startsWith('rzp_test_')
 export const isKeyId = (text: string) => /^rzp_(test|live)_[A-Za-z0-9]{6,40}$/.test(text)
-
-/** Whether Razorpay, or anyone else who knows the secret, signed this text. */
-export function isSigned(text: string, signature: unknown, secret: string): boolean {
-  if (typeof signature !== 'string' || !/^[0-9a-f]{64}$/.test(signature)) return false
-  return timingSafeEqual(createHmac('sha256', secret).update(text).digest(), Buffer.from(signature, 'hex'))
-}
 
 export const isCheckoutSigned = (order: string, payment: string, signature: unknown, secret: string) => isSigned(`${order}|${payment}`, signature, secret)
 
