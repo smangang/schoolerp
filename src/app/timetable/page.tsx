@@ -2,10 +2,11 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { PrintButton } from '@/components/print-button'
 import { buttonVariants } from '@/components/ui/button'
+import { formatDate, today } from '@/lib/dates'
 import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
-import { DAYS } from '@/lib/timetable'
-import { getPeriods, getWeek } from './data'
+import { DAYS, shortTime, weekday } from '@/lib/timetable'
+import { getMyCovers, getPeriods, getWeek } from './data'
 import { WeekView } from './week-view'
 
 export const metadata: Metadata = { title: 'Timetable' }
@@ -21,11 +22,12 @@ export default async function TimetablePage() {
   const [session, supabase, periods] = await Promise.all([getSession(), createClient(), getPeriods()])
   const teacher = session!.role === 'teacher'
   const admin = session!.role === 'super_admin'
-  const [classes, people, own] = await Promise.all([
+  const [classes, people, own, covers] = await Promise.all([
     supabase.from('classes').select('id, name, sections(id, section_name, timetables(count))').order('sort_order').order('name')
       .order('section_name', { referencedTable: 'sections' }).returns<ClassRow[]>(),
     teacher ? null : supabase.from('profiles').select('id, full_name, role, is_active, timetables(count)').in('role', ['teacher', 'accountant', 'super_admin']).order('full_name').returns<TeacherRow[]>(),
     teacher ? getWeek({ teacher: session!.id }) : [],
+    teacher ? getMyCovers() : [],
   ])
   const error = classes.error ?? people?.error
   if (error) throw new Error(`Reading timetables failed: ${error.message}`)
@@ -52,11 +54,25 @@ export default async function TimetablePage() {
       <div className="flex flex-wrap items-center justify-between gap-4 pt-8 pb-6 print:p-0 print:pb-3">
         <h1 className="text-3xl font-bold print:text-xl">{teacher ? `Timetable of ${session!.name}` : 'Timetable'}</h1>
         <div className="flex gap-3 print:hidden">
+          {admin && <Link href="/timetable/cover" className={buttonVariants({ variant: 'outline' })}>Substitutes</Link>}
           {admin && <Link href="/timetable/periods" className={buttonVariants({ variant: 'outline' })}>Period times</Link>}
           {teacher && own.length > 0 && <PrintButton />}
         </div>
       </div>
 
+      {covers.length > 0 && (
+        <section aria-labelledby="covers" className="mb-8 max-w-3xl print:hidden">
+          <h2 id="covers" className="mb-3 text-xl font-bold">Lessons you take for others</h2>
+          <ul className="divide-y rounded-lg border bg-card">
+            {covers.map((row) => (
+              <li key={`${row.day} ${row.period}`} className="grid gap-x-6 px-4 py-3 leading-snug sm:grid-cols-[14rem_1fr]">
+                <span><span className="font-semibold">{row.day === today() ? 'Today' : `${DAYS[weekday(row.day) - 1]}, ${formatDate(row.day)}`}</span><span className="block text-muted-foreground">Period {row.period}, {shortTime(row.start_time)} to {shortTime(row.end_time)}</span></span>
+                <span className="min-w-0 break-words"><span className="font-semibold">{row.section}</span>, {row.subject}{row.room && `, ${row.room}`}<span className="block text-muted-foreground">For {row.absent}{row.day === today() && <>. <Link href={`/attendance/${row.section_id}`} className="text-primary underline underline-offset-4">Attendance</Link></>}</span></span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {teacher && (own.length
         ? <WeekView periods={periods} lessons={own} show="section" />
         : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">You have no lessons in the timetable yet.</p>)}

@@ -4,6 +4,7 @@ import { signOut } from '@/app/actions'
 import { Button } from '@/components/ui/button'
 import { getSchoolName, getSession, type AppRole } from '@/lib/session'
 import { BackupWarning } from './backup-warning'
+import { CoverNotice, MyCoverNotice } from './cover-notice'
 import { LeaveNotice } from './leave-notice'
 import { MeetingNotice } from './meeting-notice'
 import { StaffNav } from './staff-nav'
@@ -45,8 +46,8 @@ export async function StaffShell({ roles, children }: { roles: AppRole[]; childr
         </div>
         <StaffNav links={LINKS.filter((link) => link.roles.includes(role)).map(({ href, label }) => ({ href, label }))} />
       </header>
-      {role === 'super_admin' && <><BackupWarning /><LeaveNotice /></>}
-      {role === 'teacher' && <MeetingNotice />}
+      {role === 'super_admin' && <><BackupWarning /><LeaveNotice /><CoverNotice /></>}
+      {role === 'teacher' && <><MyCoverNotice /><MeetingNotice /></>}
       {children}
     </>
   )

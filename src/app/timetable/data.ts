@@ -9,6 +9,15 @@ export const getPeriods = cache(async (): Promise<Period[]> => {
   return data
 })
 
+export interface MyCover { day: string; period: number; start_time: string; end_time: string; section_id: string; section: string; subject: string; room: string | null; absent: string }
+
+/** The lessons the signed-in teacher takes for others, from today on. */
+export const getMyCovers = cache(async (): Promise<MyCover[]> => {
+  const { data, error } = await (await createClient()).rpc('my_covers')
+  if (error) throw new Error(`Reading lessons for others failed: ${error.message}`)
+  return data as MyCover[]
+})
+
 export async function getWeek(of: { section?: string; teacher?: string }): Promise<NamedLesson[]> {
   const { data, error } = await (await createClient()).rpc('timetable_week', { target_section: of.section ?? null, target_teacher: of.teacher ?? null })
   if (error) throw new Error(`Reading a timetable failed: ${error.message}`)

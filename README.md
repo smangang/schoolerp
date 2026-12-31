@@ -3,7 +3,7 @@
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
-staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, teachers' remarks, staff leave, parent-teacher meetings, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
+staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, teachers' remarks, staff leave, substitute teachers, parent-teacher meetings, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
 receipts, ID cards and certificates).
 Daily backups are here early, from phase 5.
 
@@ -134,7 +134,18 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
 - The super admin sees a notice on every screen while requests are waiting. **Staff**, **Leave** shows each request with the days
   already approved this school year and the lessons that would have no teacher, and lists who is away in the next 14 days. A
   decision can be changed later.
-- Sundays are not counted. The portal does not know the school's holidays, and it does not find a substitute teacher.
+- Sundays are not counted. The portal does not know the school's holidays.
+
+## Substitutes
+
+- **Timetable**, **Substitutes** lists the lessons of every teacher on approved leave that day. The super admin chooses a free teacher
+  for each, or presses **Suggest substitutes**, which prefers those who teach the class and have the fewest lessons, and then saves.
+- A teacher who only called in the morning is added with **Mark as away**, which records one day of approved leave.
+- A notice tells the super admin when a lesson later today has no teacher. For half a day of leave choose the lessons yourself,
+  because the portal does not know which half it is.
+- Substitutes see their lessons above every screen and under **Timetable**, and on that day they see the section like its other
+  teachers, so they can mark its attendance. Families see who comes, but not why.
+- When the leave is taken back, or the timetable changes so that a substitute no longer fits, the substitute is removed.
 
 ## Parent-teacher meetings
 

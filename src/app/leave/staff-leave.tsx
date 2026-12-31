@@ -37,7 +37,7 @@ export async function StaffLeave({ now, page }: { now: string; page: number }) {
     const lines = dates.map((date) => ({ day: weekday(date), lessons: (lessons.get(row.staff_id) ?? []).filter(({ day }) => day === weekday(date)).sort((a, b) => a.period - b.period) })).filter((line) => line.lessons.length)
     return lines.length > 0 && (
       <div className="mt-2">
-        <p className="font-semibold">Lessons without a teacher{row.half_day && ', on the whole day'}</p>
+        <p className="font-semibold">Lessons to cover{row.half_day && ', on the whole day'}</p>
         <ul>{lines.map(({ day, lessons }) => <li key={day} className="break-words"><span className="text-muted-foreground">{DAYS[day - 1]}:</span> {lessons.map(({ period, section, subject }) => `period ${period} ${section} ${subject}`).join(', ')}</li>)}</ul>
       </div>
     )
@@ -80,6 +80,7 @@ export async function StaffLeave({ now, page }: { now: string; page: number }) {
                 <p className="flex flex-wrap justify-between gap-x-6"><span className="text-lg font-semibold break-words">{row.staff.full_name}</span>{row.starts <= now && <span className="font-semibold text-wait">Away today</span>}</p>
                 <p>{describeSpan(row)}{row.half_day && ', half a day'}</p>
                 {cover(row)}
+                {row.staff.role === 'teacher' && <Link href={`/timetable/cover?date=${row.starts > now ? row.starts : now}`} className={link}>Choose substitutes</Link>}
               </li>
             ))}
           </ul>
