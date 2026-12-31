@@ -15,6 +15,7 @@ const AREAS: Record<string, string[]> = {
   '/admin': ['super_admin'],
   '/fees': ['super_admin', 'accountant'],
   '/attendance': ['super_admin', 'accountant', 'teacher'],
+  '/homework': ['super_admin', 'teacher'],
   '/exams': ['super_admin', 'accountant', 'teacher'],
   '/timetable': ['super_admin', 'accountant', 'teacher'],
 }

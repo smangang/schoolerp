@@ -12,6 +12,7 @@ const LINKS: { href: string; label: string; roles: AppRole[] }[] = [
   { href: '/fees', label: 'Fees', roles: ['super_admin', 'accountant'] },
   { href: '/attendance', label: 'Attendance', roles: ['super_admin', 'accountant', 'teacher'] },
   { href: '/timetable', label: 'Timetable', roles: ['super_admin', 'accountant', 'teacher'] },
+  { href: '/homework', label: 'Homework', roles: ['super_admin', 'teacher'] },
   { href: '/exams', label: 'Exams', roles: ['super_admin', 'accountant', 'teacher'] },
   { href: '/admin/classes', label: 'Classes', roles: ['super_admin'] },
   { href: '/admin/website', label: 'Website', roles: ['super_admin'] },
@@ -30,7 +31,7 @@ export async function StaffShell({ roles, children }: { roles: AppRole[]; childr
     <>
       <header className="bg-primary text-primary-foreground print:hidden">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 pt-2 sm:px-6">
-          <p className="truncate text-xl font-bold [font-stretch:115%]">{await getSchoolName()}</p>
+          <Link href="/" title="View website" className="truncate text-xl font-bold underline-offset-4 [font-stretch:115%] hover:underline">{await getSchoolName()}</Link>
           <form action={signOut} className="flex items-center gap-3">
             <Link href="/portal/password" title="Change your password" className="max-w-28 truncate underline-offset-4 hover:underline sm:max-w-none">{session.name}</Link>
             <Button variant="ghost" size="sm">Sign out</Button>

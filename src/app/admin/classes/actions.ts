@@ -107,8 +107,15 @@ export async function saveSection(id: string, form: FormData): Promise<ActionOut
 export async function deleteSection(id: string): Promise<ActionOutcome> {
   const supabase = await adminClient()
   if (!supabase || !isUuid(id)) return REFUSED
+  const { data: homework } = await supabase.from('homework').select('attachment_paths').eq('section_id', id).neq('attachment_paths', '{}')
   const { data, error } = await supabase.from('sections').delete().eq('id', id).select('section_name')
   if (error || !data.length) return explain(error, { 23503: 'This section has students, attendance or marks, so it cannot be deleted. Move its students first.' })
+  // Its homework went with it, and the files have to follow.
+  const files = (homework ?? []).flatMap(({ attachment_paths }) => attachment_paths as string[])
+  if (files.length) {
+    const { error: left } = await supabase.storage.from('homework').remove(files)
+    if (left) console.error('Removing homework files failed:', left.message)
+  }
   return finish(`Section ${data[0].section_name} deleted`)
 }
 

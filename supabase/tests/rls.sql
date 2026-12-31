@@ -276,6 +276,10 @@ select pg_temp.check_count('teacher sees no other section', $$select 1 where exa
 select pg_temp.check_refused('teacher publishes results', 'update exams set results_published = true');
 select pg_temp.check_refused('teacher changes a paper', 'update exam_papers set max_marks = 100');
 select pg_temp.check_refused('teacher makes an exam', $$insert into exams (academic_year_id, name, term) values ('10000000-0000-0000-0000-000000000001', 'x', 'x')$$);
+select pg_temp.check_allowed('teacher sets homework', $$insert into homework (id, class_id, section_id, subject_id, title) values ('c0000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Sums')$$);
+select pg_temp.check_allowed('subject teacher sets it for the whole class', $$insert into homework (id, class_id, section_id, subject_id, title) values ('c0000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', null, '40000000-0000-0000-0000-000000000001', 'Sums')$$);
+select pg_temp.check_refused('teacher signs homework as someone else', $$insert into homework (class_id, subject_id, title, teacher_id) values ('20000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'x', '00000000-0000-0000-0000-000000000004')$$);
+select pg_temp.check_allowed('teacher adds a file', $$insert into storage.objects (bucket_id, name) values ('homework', 'c0000000-0000-0000-0000-000000000001/a.jpg')$$);
 select pg_temp.check_count('teacher cannot see fees', 'select * from fee_invoices', 0);
 select pg_temp.check_count('teacher cannot see certificates', 'select * from certificates', 0);
 select pg_temp.check_refused('teacher makes a certificate', $$select issue_certificate('b0000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000001', 'Bonafide', '{"name":"Child"}')$$);
@@ -291,6 +295,11 @@ select pg_temp.check_count('teacher sees parent of own student', $$select * from
 select pg_temp.act_as('00000000-0000-0000-0000-000000000004');
 select pg_temp.check_count('other teacher does not', $$select * from profiles where role = 'parent'$$, 0);
 select pg_temp.check_refused('other teacher changes marks', 'update exam_marks set marks_obtained = 0');
+select pg_temp.check_count('other teacher sees no homework', 'select * from homework', 0);
+select pg_temp.check_refused('other teacher sets homework there', $$insert into homework (id, class_id, section_id, subject_id, title) values ('c0000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Sums')$$);
+select pg_temp.check_refused('other teacher changes homework', $$update homework set title = 'x'$$);
+select pg_temp.check_count('other teacher sees no homework files', $$select * from storage.objects where bucket_id = 'homework'$$, 0);
+select pg_temp.check_refused('other teacher adds a file', $$insert into storage.objects (bucket_id, name) values ('homework', 'c0000000-0000-0000-0000-000000000001/b.jpg')$$);
 select pg_temp.check_refused('other teacher clears marks', 'delete from exam_marks');
 select pg_temp.check_count('other teacher gets an empty sheet', $$select * from marks_sheet('60000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001')$$, 0);
 select pg_temp.check_count('other teacher sees no results', $$select 1 where exam_results('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001') is not null$$, 0);
@@ -299,6 +308,7 @@ select pg_temp.check_refused('other teacher changes attendance', $$update attend
 select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
 select pg_temp.check_count('clerk reads attendance', $$select * from attendance_overview(app.school_today()) where class_name = 'T1' and late = 1$$, 1);
 select pg_temp.check_count('clerk sees no marks before publishing', $$select 1 from exam_marks union all select 1 where exam_results('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001') is not null$$, 0);
+select pg_temp.check_count('clerk sees no homework', 'select * from homework', 0);
 select pg_temp.check_refused('clerk changes attendance', $$update attendance set status = 'Present'$$);
 select pg_temp.check_refused('clerk marks attendance', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() - 1)$$);
 
@@ -312,6 +322,9 @@ select pg_temp.check_refused('parent changes attendance', $$update attendance se
 select pg_temp.check_refused('parent marks attendance', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() - 1)$$);
 select pg_temp.check_count('parent sees invoice', 'select * from fee_invoices', 2);
 select pg_temp.check_count('parent sees receipt', 'select * from receipts r join transactions t on t.receipt_id = r.id', 1);
+select pg_temp.check_count('parent sees homework and its file', $$select 1 from homework where class_id = '20000000-0000-0000-0000-000000000001' union all select 1 from storage.objects where bucket_id = 'homework'$$, 3);
+select pg_temp.check_refused('parent sets homework', $$insert into homework (id, class_id, section_id, subject_id, title) values ('c0000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Sums')$$);
+select pg_temp.check_refused('parent adds a file', $$insert into storage.objects (bucket_id, name) values ('homework', 'c0000000-0000-0000-0000-000000000001/c.jpg')$$);
 select pg_temp.check_count('marks hidden before publishing', 'select * from exam_marks', 0);
 select pg_temp.check_count('parent cannot use the results screen', $$select 1 where exam_results('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001') is not null or exam_progress('60000000-0000-0000-0000-000000000001') <> '[]'$$, 0);
 select pg_temp.check_refused('parent marks invoice paid', $$update fee_invoices set amount_paid = amount_due$$);

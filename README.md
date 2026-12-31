@@ -3,7 +3,7 @@
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
-staff accounts, class setup, student records, attendance, the timetable and exams from phase 3, and phase 4 (fees with printed
+staff accounts, class setup, student records, attendance, the timetable, homework and exams from phase 3, and phase 4 (fees with printed
 receipts, ID cards and certificates).
 Daily backups are here early, from phase 5.
 
@@ -97,6 +97,15 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
   hand over all its lessons in one step.
 - Teachers see their own week, starting with today on a phone. Any timetable prints on one A4 page.
 - A teacher in the timetable of a section can also mark its attendance.
+
+## Homework
+
+- Teachers set homework under **Homework** for a subject they teach, in one section or the whole class, with up to 5 photos or
+  PDFs. Without a due date it is shared as notes.
+- Everyone who teaches a section sees all its homework, so a class does not get too much for one day. Only the teacher who set
+  it can change it. The super admin can also delete it.
+- Homework moves to **Past** after its due date, and notes after 14 days. Parents and students cannot open it yet,
+  because their screens are not built.
 
 ## Exams and report cards
 
