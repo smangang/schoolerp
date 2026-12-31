@@ -37,3 +37,11 @@ export async function getCategories(): Promise<string[]> {
   if (error) throw new Error(`Reading the kinds of expense failed: ${error.message}`)
   return categoryChoices(data as string[])
 }
+
+export interface ListedExpense extends ExpenseText { expense_no: number; bills: number; removed: boolean }
+
+export async function getExpenses(from: string, to: string): Promise<ListedExpense[]> {
+  const { data, error } = await (await createClient()).rpc('expense_list', { from_day: from, to_day: to })
+  if (error) throw new Error(`Reading the expenses failed: ${error.message}`)
+  return data
+}

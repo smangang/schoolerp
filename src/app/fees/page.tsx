@@ -1,40 +1,28 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { ExcelLink } from '@/components/excel-link'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { isUuid } from '@/lib/admission-form'
 import { getClassOptions } from '@/lib/class-options'
 import { formatDate } from '@/lib/dates'
 import { money } from '@/lib/fees'
-import { searchFilter } from '@/lib/search'
 import { createClient } from '@/lib/supabase/server'
-import { ACCOUNT_COLUMNS, type Account } from './data'
+import type { Account } from './data'
+import { accountsQuery, readFeeFilters, SHOW } from './list'
 
 export const metadata: Metadata = { title: 'Fees' }
 const PAGE_SIZE = 50
-const SHOW = { owing: 'Owing fees', overdue: 'Overdue', all: 'Everyone' }
 
 export default async function FeesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams
   const one = (key: string) => (typeof params[key] === 'string' ? (params[key] as string) : '')
-  const search = one('q').trim().slice(0, 100)
-  const place = one('place')
-  const show = one('show') in SHOW ? (one('show') as keyof typeof SHOW) : 'owing'
-  const [classId, sectionId] = place.split('|')
+  const filters = readFeeFilters(one)
+  const { search, place, show } = filters
   const page = Math.min(Math.max(1, Math.trunc(Number(one('page'))) || 1), 10_000)
   const supabase = await createClient()
 
-  let query = supabase.from('fee_accounts').select(ACCOUNT_COLUMNS, { count: 'exact' })
-    .order('sort_order').order('class_name').order('full_name').order('id')
-    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
-  if (isUuid(classId)) query = query.eq('class_id', classId)
-  if (isUuid(sectionId)) query = query.eq('section_id', sectionId)
-  const filter = searchFilter(['full_name', 'admission_no', 'guardian_name', 'guardian_phone'], search)
-  // A family at the counter is found whether or not they owe anything.
-  if (filter) query = query.or(filter)
-  else if (show === 'all') query = query.eq('status', 'Active')
-  else query = query.gt(show === 'overdue' ? 'overdue' : 'balance', 0)
+  const query = accountsQuery(supabase, filters, (page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
   const [classes, { data, count, error }, totals, refunds] = await Promise.all([
     getClassOptions(), query.returns<Account[]>(), supabase.rpc('fee_totals').single<{ balance: number; overdue: number; students: number }>(),
     supabase.from('online_payment_list').select('id', { count: 'exact', head: true }).gt('to_refund', 0),
@@ -84,7 +72,10 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
 
       {rows.length ? (
         <>
-          <p className="mb-2 text-muted-foreground">{count === 1 ? '1 student' : `${count} students`}{search && ', whether or not they owe anything'}</p>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-muted-foreground">{count === 1 ? '1 student' : `${count} students`}{search && ', whether or not they owe anything'}</p>
+            <ExcelLink href="/fees/excel" filters={{ q: search, place, show }} />
+          </div>
           <ul className="divide-y rounded-lg border bg-card">
             {rows.map((row) => (
               <li key={row.id}>

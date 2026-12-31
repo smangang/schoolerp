@@ -5,19 +5,12 @@ import { ATTENDANCE_LABEL, attended, daysOf, isSunday, pickMonth, shiftMonth, ty
 import { today } from '@/lib/dates'
 import { getHolidays } from '@/lib/holiday-data'
 import { holidayOn } from '@/lib/holidays'
-import { createClient } from '@/lib/supabase/server'
 import { cn } from '@/lib/utils'
-import { getSection } from '../../section'
+import { getMonth, getSection } from '../../section'
+import { ExcelLink } from '@/components/excel-link'
 import { PrintButton } from '@/components/print-button'
 
 export const metadata: Metadata = { title: 'Month register' }
-
-interface Row {
-  id: string
-  full_name: string
-  roll_no: number | null
-  days: Record<string, AttendanceStatus>
-}
 
 const COLOR: Record<AttendanceStatus, string> = { Present: '', Absent: 'font-bold text-closed', Late: 'text-wait', Excused: 'text-primary' }
 
@@ -31,9 +24,7 @@ export default async function MonthPage({ params, searchParams }: {
   if (!name) notFound()
   const holidays = await getHolidays()
   const free = (day: string) => isSunday(day) || Boolean(holidayOn(holidays, day))
-  const { data, error } = await (await createClient()).rpc('attendance_month', { target_section: section, first_day: `${month}-01` })
-  if (error) throw new Error(`Reading a month of attendance failed: ${error.message}`)
-  const rows = data as Row[]
+  const rows = await getMonth(section, month)
   const days = daysOf(month)
   const title = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`))
   const marked = days.filter((_, i) => rows.some((row) => row.days[i + 1])).length
@@ -50,6 +41,7 @@ export default async function MonthPage({ params, searchParams }: {
         <nav aria-label="Months" className="flex flex-wrap items-center gap-5 print:hidden">
           <Link href={`?month=${shiftMonth(month, -1)}`} className="text-primary underline underline-offset-4">Previous month</Link>
           {month < today().slice(0, 7) && <Link href={`?month=${shiftMonth(month, 1)}`} className="text-primary underline underline-offset-4">Next month</Link>}
+          {rows.length > 0 && <ExcelLink href={`/attendance/${section}/excel`} filters={{ month }} />}
           <PrintButton />
         </nav>
       </div>

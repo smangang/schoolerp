@@ -1,33 +1,22 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { ExcelLink } from '@/components/excel-link'
 import { PrintButton } from '@/components/print-button'
 import { Totals } from '@/components/totals'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { formatDate, formatDateTime, isDate, today } from '@/lib/dates'
-import { MODE_LABEL, money, receiptNo, sum, type PaymentMode } from '@/lib/fees'
-import { createClient } from '@/lib/supabase/server'
+import { formatDate, formatDateTime, today } from '@/lib/dates'
+import { readDays } from '@/lib/day-range'
+import { MODE_LABEL, money, receiptNo, sum } from '@/lib/fees'
+import { getCollection, type Collection, type Taken } from './data'
 
 export const metadata: Metadata = { title: 'Collection' }
-const MAX_DAYS = 366
-
-interface Taken { receipt_no: number; student: string; class_name: string; total: number; mode: PaymentMode; reference: string | null; collected_by: string | null; paid_at: string; cancelled: boolean }
-interface Collection { receipts: Taken[]; fees: { title: string; total: number }[] }
 
 export default async function CollectionPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams
   const now = today()
-  const day = (key: string, otherwise: string) => (typeof params[key] === 'string' && isDate(params[key] as string) ? (params[key] as string) : otherwise)
-  const from = day('from', now)
-  const to = day('to', from > now ? from : now)
-  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1
-  const problem = days < 1 ? 'The first day is after the last one.' : days > MAX_DAYS ? 'Choose at most one year.' : null
-  let taken: Collection = { receipts: [], fees: [] }
-  if (!problem) {
-    const { data, error } = await (await createClient()).rpc('fee_collection', { from_day: from, to_day: to })
-    if (error) throw new Error(`Reading the collection failed: ${error.message}`)
-    taken = data
-  }
+  const { from, to, problem } = readDays((key) => params[key], now)
+  const taken: Collection = problem ? { receipts: [], fees: [] } : await getCollection(from, to)
   const valid = taken.receipts.filter(({ cancelled }) => !cancelled)
   const groups = (of: (row: Taken) => string) => [...new Set(valid.map(of))].map((name) => ({ name, total: sum(valid.filter((row) => of(row) === name).map(({ total }) => total)) }))
   return (
@@ -35,7 +24,7 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
       <Link href="/fees" className="text-primary underline underline-offset-4 print:hidden">Fees</Link>
       <div className="mt-3 mb-5 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-bold">Collection {from === to ? `on ${formatDate(from)}` : `from ${formatDate(from)} to ${formatDate(to)}`}</h1>
-        {valid.length > 0 && <div className="print:hidden"><PrintButton /></div>}
+        {taken.receipts.length > 0 && <div className="flex gap-3 print:hidden"><ExcelLink href="/fees/collection/excel" filters={{ from, to }} /><PrintButton /></div>}
       </div>
       <form className="mb-6 flex flex-wrap items-center gap-3 print:hidden">
         <label htmlFor="from">From</label><Input id="from" name="from" type="date" defaultValue={from} max={now} className="w-44" required />

@@ -125,6 +125,13 @@ whether or not internet access to the portal is on, as long as the server PC has
   number is already in the portal are left as they are, so a longer version of the same list can be imported later.
 - Set an application to **Approved** and choose **Add as a student** to carry its details and photo over.
 
+### Excel
+
+- **Save as Excel** downloads the list on the screen, with the same class, days and search: students, fees owed, collection, expenses and
+  the month register. The lists of money have a total that follows the filter in Excel.
+- The student list has the headings of **Import from Excel**.
+- These files hold names, phone numbers and addresses. Delete them from shared computers when they are no longer needed.
+
 ## Attendance
 
 - Teachers sign in on a phone and land on **Attendance**. Everyone starts as present, so they tap only who is absent, late or
