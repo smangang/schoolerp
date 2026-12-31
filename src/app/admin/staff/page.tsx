@@ -20,7 +20,10 @@ export default async function StaffPage() {
     <main className="mx-auto max-w-5xl px-4 pb-16 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-4 pt-8 pb-6">
         <h1 className="text-3xl font-bold">Staff</h1>
-        <Link href="/admin/staff/new" className={buttonVariants()}>Add a staff member</Link>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/leave" className={buttonVariants({ variant: 'outline' })}>Leave</Link>
+          <Link href="/admin/staff/new" className={buttonVariants()}>Add a staff member</Link>
+        </div>
       </div>
       <div className="space-y-10">
         {groups.map(({ title, people }) => people.length > 0 && (

@@ -3,7 +3,7 @@
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
-staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, teachers' remarks, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
+staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, teachers' remarks, staff leave, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
 receipts, ID cards and certificates).
 Daily backups are here early, from phase 5.
 
@@ -125,6 +125,16 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
   with the student and the parents, who find it on their overview. The school's own remarks never appear there.
 - Everyone who teaches the student, and the super admin, can read all of them. A remark is not edited. Its writer or the super
   admin can delete it. The super admin finds the remarks on the student's record.
+
+## Leave
+
+- Teachers and accountants ask for leave under **Leave**: the kind, the days or half a day, and the reason. Up to 30 days back is
+  possible, for medical leave written down afterwards. They can withdraw a request until it is answered, and approved leave until
+  the day before it starts.
+- The super admin sees a notice on every screen while requests are waiting. **Staff**, **Leave** shows each request with the days
+  already approved this school year and the lessons that would have no teacher, and lists who is away in the next 14 days. A
+  decision can be changed later.
+- Sundays are not counted. The portal does not know the school's holidays, and it does not find a substitute teacher.
 
 ## Exams and report cards
 

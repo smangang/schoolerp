@@ -4,6 +4,7 @@ import { signOut } from '@/app/actions'
 import { Button } from '@/components/ui/button'
 import { getSchoolName, getSession, type AppRole } from '@/lib/session'
 import { BackupWarning } from './backup-warning'
+import { LeaveNotice } from './leave-notice'
 import { StaffNav } from './staff-nav'
 
 const LINKS: { href: string; label: string; roles: AppRole[] }[] = [
@@ -13,10 +14,11 @@ const LINKS: { href: string; label: string; roles: AppRole[] }[] = [
   { href: '/attendance', label: 'Attendance', roles: ['super_admin', 'accountant', 'teacher'] },
   { href: '/timetable', label: 'Timetable', roles: ['super_admin', 'accountant', 'teacher'] },
   { href: '/homework', label: 'Homework', roles: ['super_admin', 'teacher'] },
-  // The super admin's row is full, so for them Homework links to the quizzes and each student's record to the remarks.
+  // The super admin's row is full, so for them Homework links to the quizzes, each student's record to the remarks, and Staff to the leave.
   { href: '/quizzes', label: 'Quizzes', roles: ['teacher'] },
   { href: '/remarks', label: 'Remarks', roles: ['teacher'] },
   { href: '/exams', label: 'Exams', roles: ['super_admin', 'accountant', 'teacher'] },
+  { href: '/leave', label: 'Leave', roles: ['accountant', 'teacher'] },
   { href: '/admin/classes', label: 'Classes', roles: ['super_admin'] },
   { href: '/admin/website', label: 'Website', roles: ['super_admin'] },
   { href: '/admin/staff', label: 'Staff', roles: ['super_admin'] },
@@ -42,7 +44,7 @@ export async function StaffShell({ roles, children }: { roles: AppRole[]; childr
         </div>
         <StaffNav links={LINKS.filter((link) => link.roles.includes(role)).map(({ href, label }) => ({ href, label }))} />
       </header>
-      {role === 'super_admin' && <BackupWarning />}
+      {role === 'super_admin' && <><BackupWarning /><LeaveNotice /></>}
       {children}
     </>
   )

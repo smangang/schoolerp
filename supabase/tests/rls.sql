@@ -139,6 +139,7 @@ select pg_temp.check_refused('visitor reads dues', 'select * from fee_accounts')
 select pg_temp.check_refused('visitor reads the collection', 'select fee_collection(current_date, current_date)');
 select pg_temp.check_refused('visitor makes bills', $$select make_bills('2026-12-01', null, '[]')$$);
 select pg_temp.check_refused('visitor makes a certificate', $$select issue_certificate('b0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', 'Bonafide', '{"name":"Child"}')$$);
+select pg_temp.check_refused('visitor asks for leave', $$select request_leave('f1000000-0000-0000-0000-000000000004', 'Casual', app.school_today() + 1, app.school_today() + 2, false, 'Wedding')$$);
 select pg_temp.check_refused('visitor reads remarks', $$select * from family_remarks('50000000-0000-0000-0000-000000000001')$$);
 select pg_temp.check_refused('visitor reads a quiz', $$select quiz_paper('d0000000-0000-0000-0000-000000000001')$$);
 select pg_temp.check_refused('visitor lists staff', 'select * from staff_accounts()');
@@ -519,6 +520,56 @@ select pg_temp.check_count('admin sees results', $$select 1 where quiz_results('
 select pg_temp.check_allowed('admin deletes quizzes', $$delete from quizzes$$);
 select pg_temp.check_count('admin reads and deletes remarks', $$select * from student_remarks$$, 1);
 select pg_temp.check_allowed('admin deletes a remark', $$delete from student_remarks$$);
+
+\echo Leave
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_allowed('teacher asks for leave', $$select request_leave('f1000000-0000-0000-0000-000000000001', 'Casual', app.school_today() + 1, app.school_today() + 2, false, 'Wedding')$$);
+do $$ begin
+  begin perform request_leave('f1000000-0000-0000-0000-000000000002', 'Casual', app.school_today() + 2, app.school_today() + 5, false, 'Wedding'); exception when sqlstate 'LV001' then raise notice 'ok   the same days twice (refused)'; return; end;
+  raise exception 'FAIL the same days twice: was allowed';
+end $$;
+select pg_temp.check_refused('half of two days', $$select request_leave('f1000000-0000-0000-0000-000000000002', 'Casual', app.school_today() + 8, app.school_today() + 9, true, 'Wedding')$$);
+select pg_temp.check_refused('an unknown kind', $$select request_leave('f1000000-0000-0000-0000-000000000002', 'Party', app.school_today() + 8, app.school_today() + 9, false, 'Wedding')$$);
+select pg_temp.check_refused('leave long ago', $$select request_leave('f1000000-0000-0000-0000-000000000002', 'Casual', app.school_today() + -31, app.school_today() + -31, false, 'Wedding')$$);
+select pg_temp.check_allowed('teacher asks for more', $$select request_leave('f1000000-0000-0000-0000-000000000002', 'Casual', app.school_today() + 8, app.school_today() + 8, false, 'Wedding')$$);
+select pg_temp.check_refused('teacher approves own leave', $$select decide_leave('f1000000-0000-0000-0000-000000000001', true)$$);
+select pg_temp.check_refused('teacher changes a request', $$update staff_leave set status = 'Approved'$$);
+select pg_temp.check_refused('teacher adds past the function', $$insert into staff_leave (id, staff_id, kind, starts, ends, reason) values ('f1000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000003', 'Casual', current_date, current_date, 'x')$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000004');
+select pg_temp.check_count('other teacher sees no leave', $$select * from staff_leave$$, 0);
+select pg_temp.check_missing('other teacher withdraws it', $$select withdraw_leave('f1000000-0000-0000-0000-000000000001')$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
+select pg_temp.check_count('clerk sees no leave of others', $$select * from staff_leave$$, 0);
+select pg_temp.check_allowed('clerk asks for leave', $$select request_leave('f1000000-0000-0000-0000-000000000003', 'Casual', app.school_today() + 1, app.school_today() + 2, false, 'Wedding')$$);
+select pg_temp.check_refused('clerk decides', $$select decide_leave('f1000000-0000-0000-0000-000000000001', true)$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
+select pg_temp.check_count('parent sees no leave', $$select * from staff_leave$$, 0);
+select pg_temp.check_refused('parent asks for leave', $$select request_leave('f1000000-0000-0000-0000-000000000004', 'Casual', app.school_today() + 1, app.school_today() + 2, false, 'Wedding')$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000006');
+select pg_temp.check_count('student sees no leave', $$select * from staff_leave$$, 0);
+select pg_temp.check_refused('student asks for leave', $$select request_leave('f1000000-0000-0000-0000-000000000004', 'Casual', app.school_today() + 1, app.school_today() + 2, false, 'Wedding')$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_count('admin sees all requests', $$select * from staff_leave$$, 3);
+select pg_temp.check_refused('admin asks for leave', $$select request_leave('f1000000-0000-0000-0000-000000000004', 'Casual', app.school_today() + 1, app.school_today() + 2, false, 'Wedding')$$);
+select pg_temp.check_allowed('admin approves', $$select decide_leave('f1000000-0000-0000-0000-000000000001', true, ' ')$$);
+select pg_temp.check_allowed('admin declines', $$select decide_leave('f1000000-0000-0000-0000-000000000002', false, 'Exam day')$$);
+select pg_temp.check_count('decisions are kept', $$select 1 from staff_leave where (status = 'Approved' and reply is null or status = 'Declined' and reply = 'Exam day') and decided_by = auth.uid()$$, 2);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_missing('teacher withdraws a declined request', $$select withdraw_leave('f1000000-0000-0000-0000-000000000002')$$);
+select pg_temp.check_allowed('declined days are free again', $$select request_leave('f1000000-0000-0000-0000-000000000005', 'Casual', app.school_today() + 8, app.school_today() + 8, false, 'Wedding')$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+do $$ begin
+  begin perform decide_leave('f1000000-0000-0000-0000-000000000002', true); exception when sqlstate 'LV001' then raise notice 'ok   approving over another request (refused)'; return; end;
+  raise exception 'FAIL approving over another request: was allowed';
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_allowed('teacher withdraws approved leave before it starts', $$select withdraw_leave('f1000000-0000-0000-0000-000000000001')$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_missing('admin approves what was withdrawn', $$select decide_leave('f1000000-0000-0000-0000-000000000001', true)$$);
+reset role;
+update staff_leave set starts = app.school_today(), ends = app.school_today(), status = 'Approved' where id = 'f1000000-0000-0000-0000-000000000005';
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_missing('leave that has begun is not withdrawn', $$select withdraw_leave('f1000000-0000-0000-0000-000000000005')$$);
 
 \echo Deactivated account
 select pg_temp.act_as('00000000-0000-0000-0000-000000000007');
