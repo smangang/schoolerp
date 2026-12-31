@@ -7,16 +7,9 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { formatDate } from '@/lib/dates'
 import { billName, COUNTER_MODES, MODE_LABEL, money, parseMoney, spread, sum, type Bill, type PaymentMode } from '@/lib/fees'
+import { randomId } from '@/lib/random-id'
 import { useAction } from '@/lib/use-action'
 import { collectFees } from '../../actions'
-
-/** crypto.randomUUID is missing on the school network, because its address is not https. */
-function newId() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')
-}
 
 export function CollectForm({ student, bills, today }: { student: string; bills: Bill[]; today: string }) {
   const { message, pending, run } = useAction()
@@ -37,7 +30,7 @@ export function CollectForm({ student, bills, today }: { student: string; bills:
       event.preventDefault()
       if (problem || !parts) return
       // Kept for a retry after a lost answer, so the money is not taken twice.
-      const id = receipt ?? newId()
+      const id = receipt ?? randomId()
       setReceipt(id)
       run(() => collectFees({ receipt: id, student, parts, mode, reference: mode === 'Cash' ? '' : reference }))
     }}>

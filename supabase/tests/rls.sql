@@ -136,6 +136,7 @@ select pg_temp.check_refused('visitor reads a timetable', $$select * from timeta
 select pg_temp.check_refused('visitor reads dues', 'select * from fee_accounts');
 select pg_temp.check_refused('visitor reads the collection', 'select fee_collection(current_date, current_date)');
 select pg_temp.check_refused('visitor makes bills', $$select make_bills('2026-12-01', null, '[]')$$);
+select pg_temp.check_refused('visitor makes a certificate', $$select issue_certificate('b0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', 'Bonafide', '{"name":"Child"}')$$);
 select pg_temp.check_refused('visitor lists staff', 'select * from staff_accounts()');
 select pg_temp.check_refused('visitor makes a super admin', $$select create_first_super_admin('00000000-0000-0000-0000-000000000006', 'x')$$);
 
@@ -205,6 +206,16 @@ select pg_temp.check_missing('bill of another student', $$select collect_fees('a
 select pg_temp.check_refused('clerk fakes an online payment', $$select collect_fees('a0000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000001', '[{"bill":"80000000-0000-0000-0000-000000000001","amount":5}]', 'Razorpay', 'x')$$);
 select pg_temp.check_count('refused payments leave no receipt', $$select 1 from receipts where student_id = '50000000-0000-0000-0000-000000000001'$$, 1);
 select pg_temp.check_count('dues show the balance', $$select 1 from fee_accounts where admission_no = 'T-1' and balance = 300$$, 1);
+select pg_temp.check_allowed('clerk makes a certificate', $$select issue_certificate('b0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', 'Bonafide', '{"name":"Child"}')$$);
+select issue_certificate('b0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', 'Bonafide', '{"name":"Child"}');
+select pg_temp.check_count('sent twice, made once', $$select 1 from certificates where student_id = '50000000-0000-0000-0000-000000000001'$$, 1);
+select issue_certificate('b0000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000001', 'Bonafide', '{"name":"Child"}');
+select pg_temp.check_count('certificate numbers follow on', $$select 1 from certificates a join certificates b on b.number = a.number + 1 and b.year = a.year and b.type = a.type where a.id = 'b0000000-0000-0000-0000-000000000001' and b.id = 'b0000000-0000-0000-0000-000000000002'$$, 1);
+select pg_temp.check_refused('clerk makes an admit card here', $$select issue_certificate('b0000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000001', 'AdmitCard', '{"name":"Child"}')$$);
+select pg_temp.check_refused('clerk edits a certificate', $$update certificates set serial_no = 'x'$$);
+select pg_temp.check_refused('clerk deletes a certificate', 'delete from certificates');
+select pg_temp.check_refused('clerk writes a certificate directly', $$insert into certificates (student_id, type, serial_no, details, year, number) values ('50000000-0000-0000-0000-000000000001', 'TC', 'x', '{}', 2026, 1)$$);
+select pg_temp.check_refused('clerk cancels a certificate', $$select cancel_certificate('b0000000-0000-0000-0000-000000000001', 'x')$$);
 select pg_temp.check_refused('clerk edits a payment', 'update transactions set amount_paid = 1');
 select pg_temp.check_refused('clerk deletes a payment', 'delete from transactions');
 select pg_temp.check_refused('clerk edits a receipt', 'update receipts set total = 1');
@@ -258,6 +269,8 @@ select pg_temp.check_refused('teacher deletes a mark', 'delete from attendance')
 select pg_temp.check_count('teacher overview shows own sections', $$select * from attendance_overview(app.school_today()) where class_name in ('T1', 'T2')$$, 1);
 select pg_temp.check_allowed('teacher enters marks', $$insert into exam_marks values ('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 40, 50)$$);
 select pg_temp.check_count('teacher cannot see fees', 'select * from fee_invoices', 0);
+select pg_temp.check_count('teacher cannot see certificates', 'select * from certificates', 0);
+select pg_temp.check_refused('teacher makes a certificate', $$select issue_certificate('b0000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000001', 'Bonafide', '{"name":"Child"}')$$);
 select pg_temp.check_count('teacher cannot see dues', 'select * from fee_accounts', 0);
 select pg_temp.check_refused('teacher takes a payment', $$select collect_fees('a0000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000001', '[{"bill":"80000000-0000-0000-0000-000000000001","amount":5}]', 'Cash', null)$$);
 select pg_temp.check_count('teacher cannot see admissions', 'select * from admissions', 0);
@@ -290,6 +303,13 @@ select pg_temp.check_count('marks hidden before publishing', 'select * from exam
 select pg_temp.check_refused('parent marks invoice paid', $$update fee_invoices set amount_paid = amount_due$$);
 select pg_temp.check_refused('parent records a payment', $$select collect_fees('a0000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000001', '[{"bill":"80000000-0000-0000-0000-000000000001","amount":5}]', 'Cash', null)$$);
 select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select issue_certificate('b0000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000001', 'TC', '{"name":"Child"}');
+select pg_temp.check_count('a transfer certificate marks the student as left', $$select 1 from students where id = '50000000-0000-0000-0000-000000000001' and status = 'TC_Issued'$$, 1);
+select pg_temp.check_clash('a second transfer certificate', $$select issue_certificate('b0000000-0000-0000-0000-000000000006', '50000000-0000-0000-0000-000000000001', 'TC', '{"name":"Child"}')$$);
+select pg_temp.check_clash('a bonafide certificate after leaving', $$select issue_certificate('b0000000-0000-0000-0000-000000000006', '50000000-0000-0000-0000-000000000001', 'Bonafide', '{"name":"Child"}')$$);
+select pg_temp.check_allowed('admin cancels it', $$select cancel_certificate('b0000000-0000-0000-0000-000000000005', 'Family stayed')$$);
+select pg_temp.check_count('the student is back', $$select 1 from students where id = '50000000-0000-0000-0000-000000000001' and status = 'Active'$$, 1);
+select pg_temp.check_missing('cancelling a certificate twice', $$select cancel_certificate('b0000000-0000-0000-0000-000000000005', 'x')$$);
 select pg_temp.check_refused('admin discounts below what is paid', $$select set_discount('80000000-0000-0000-0000-000000000001', 301, 'x')$$);
 select pg_temp.check_allowed('admin gives a discount', $$select set_discount('80000000-0000-0000-0000-000000000001', 300, 'Sibling')$$);
 select pg_temp.check_clash('removing a bill with a receipt', $$select remove_bill('80000000-0000-0000-0000-000000000001')$$);

@@ -3,7 +3,8 @@
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
-staff accounts, class setup, student records, attendance and the timetable from phase 3, and fees with printed receipts from phase 4.
+staff accounts, class setup, student records, attendance and the timetable from phase 3, and phase 4 (fees with printed receipts,
+ID cards and certificates).
 Daily backups are here early, from phase 5.
 
 ## Set up on Windows
@@ -109,7 +110,18 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
 - Only the super admin gives discounts, removes bills and sets a student's own amount.
 - **Collection** shows what was taken on any days, by cash, UPI and bank transfer, and by who took it.
 - Enter dues from before the portal with **Add a charge** in the student's fee account.
-- The PDFs use a Latin typeface, so names in other scripts do not print correctly on them.
+
+## ID cards and certificates
+
+- **Students**, **ID cards** prints a section, ten cards to an A4 page at bank card size. Tick only the students who need one.
+  The QR code holds the admission number.
+- To make a transfer, bonafide or character certificate, open the student's record. The portal fills in what it knows, and
+  anything left empty on a transfer certificate prints as a blank line.
+- A transfer certificate marks the student as having left. It warns about unpaid fees but does not stop.
+- Each kind has its own numbers, starting again every year, such as TC/2027/001. A certificate keeps the details it was
+  given with. Only the super admin can cancel one, which keeps it on record and puts a transferred student back.
+- Add the school's logo and affiliation number under **Website**, **Edit school details**.
+- All PDFs, receipts included, use a Latin typeface. Names in other scripts do not print correctly on them.
 
 ## Website and admissions
 

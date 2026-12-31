@@ -1,0 +1,107 @@
+import { formatDate, isDate } from './dates.ts'
+import { numberInWords } from './fees.ts'
+
+export const CERTIFICATE_TYPES = ['TC', 'Bonafide', 'Character'] as const
+export type CertificateType = (typeof CERTIFICATE_TYPES)[number]
+export const CERTIFICATE_LABEL: Record<CertificateType, string> = { TC: 'Transfer certificate', Bonafide: 'Bonafide certificate', Character: 'Character certificate' }
+
+/** Everything printed on a certificate, saved with it. */
+export interface CertificateDetails {
+  name: string
+  admission_no: string
+  class_name: string
+  guardian: string | null
+  dob: string | null
+  /** The school year's name. */
+  year: string | null
+  studying: boolean
+  fields: Record<string, string>
+}
+
+export interface CertificateField {
+  key: string
+  label: string
+  kind?: 'date'
+  required?: boolean
+  suggestions?: string[]
+}
+
+const PURPOSES = ['opening a bank account', 'a scholarship', 'a passport', 'a bus or rail pass', 'an Aadhaar update']
+
+/** What the office fills in for each kind. The rest comes from the student's record. */
+export const CERTIFICATE_FIELDS: Record<CertificateType, CertificateField[]> = {
+  TC: [
+    { key: 'mother', label: 'Mother’s name' },
+    { key: 'father', label: 'Father’s or guardian’s name' },
+    { key: 'nationality', label: 'Nationality' },
+    { key: 'category', label: 'Whether SC, ST or OBC' },
+    { key: 'admitted', label: 'Date of first admission to this school', kind: 'date' },
+    { key: 'admitted_class', label: 'Class at first admission' },
+    { key: 'last_class', label: 'Class last studied', required: true },
+    { key: 'exam', label: 'Last examination taken, with the result' },
+    { key: 'subjects', label: 'Subjects studied' },
+    { key: 'promotion', label: 'Whether qualified for promotion, and to which class' },
+    { key: 'dues', label: 'School dues' },
+    { key: 'working_days', label: 'Working days in the school year' },
+    { key: 'present_days', label: 'Days present' },
+    { key: 'conduct', label: 'General conduct', required: true, suggestions: ['Good', 'Very good', 'Excellent', 'Satisfactory'] },
+    { key: 'applied', label: 'Date of application for the certificate', kind: 'date', required: true },
+    { key: 'left', label: 'Date of leaving the school', kind: 'date', required: true },
+    { key: 'reason', label: 'Reason for leaving', required: true, suggestions: ['Parent’s request', 'Family moving to another place', 'Completed the last class here'] },
+    { key: 'remarks', label: 'Other remarks' },
+  ],
+  Bonafide: [{ key: 'purpose', label: 'Needed for', required: true, suggestions: PURPOSES }],
+  Character: [
+    { key: 'conduct', label: 'Character and conduct', required: true, suggestions: ['good', 'very good', 'excellent'] },
+    { key: 'purpose', label: 'Needed for', suggestions: ['admission to another school', 'a job application'] },
+  ],
+}
+
+export const MAX_FIELD = 200
+
+/** Checks what was typed. Empty optional fields are left out, and print as a blank line to fill in by hand. */
+export function checkFields(type: CertificateType, read: (key: string) => string): { error: string } | { fields: Record<string, string> } {
+  const fields: Record<string, string> = {}
+  for (const { key, label, kind, required } of CERTIFICATE_FIELDS[type]) {
+    const value = read(key)
+    if (!value) {
+      if (required) return { error: `Fill in “${label}”.` }
+      continue
+    }
+    if (value.length > MAX_FIELD) return { error: `Shorten “${label}” to ${MAX_FIELD} characters.` }
+    if (kind === 'date' && !isDate(value)) return { error: `Check the date in “${label}”.` }
+    fields[key] = value
+  }
+  if (fields.admitted && fields.left && fields.admitted > fields.left) return { error: 'The date of leaving is before the date of admission.' }
+  return { fields }
+}
+
+const DAYS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth',
+  'twenty-first', 'twenty-second', 'twenty-third', 'twenty-fourth', 'twenty-fifth', 'twenty-sixth', 'twenty-seventh', 'twenty-eighth', 'twenty-ninth', 'thirtieth', 'thirty-first']
+
+/** "fourth May two thousand nineteen", which a transfer certificate needs beside the date of birth. */
+export function dateInWords(date: string): string {
+  const month = formatDate(date).split(' ')[1]
+  return `${DAYS[Number(date.slice(8, 10)) - 1]} ${month} ${numberInWords(Number(date.slice(0, 4)))}`
+}
+
+/** The numbered lines of a transfer certificate. */
+export function transferLines(details: CertificateDetails): { label: string; value: string }[] {
+  return [
+    { label: 'Name of the student', value: details.name },
+    { label: 'Admission number', value: details.admission_no },
+    { label: 'Date of birth in the school’s records', value: details.dob ? `${formatDate(details.dob)} (${dateInWords(details.dob)})` : '' },
+    ...CERTIFICATE_FIELDS.TC.map(({ key, label, kind }) => ({ label, value: kind === 'date' && details.fields[key] ? formatDate(details.fields[key]) : (details.fields[key] ?? '') })),
+  ]
+}
+
+/** The paragraphs of a bonafide or character certificate. */
+export function letter(type: 'Bonafide' | 'Character', details: CertificateDetails): string[] {
+  const who = `${details.name}${details.guardian ? `, child of ${details.guardian},` : ''}`
+  const born = details.dob ? `, and the date of birth in the school’s records is ${formatDate(details.dob)}` : ''
+  const purpose = details.fields.purpose ? [`This certificate is issued for ${details.fields.purpose}.`] : []
+  return type === 'Bonafide'
+    ? [`This is to certify that ${who} is a bonafide student of this school, studying in ${details.class_name}${details.year ? ` in the school year ${details.year}` : ''}. The admission number is ${details.admission_no}${born}.`, ...purpose]
+    : [`This is to certify that ${who} ${details.studying ? 'is studying' : 'studied'} at this school, ${details.studying ? '' : 'last '}in ${details.class_name}, with admission number ${details.admission_no}.`,
+      `To the best of our knowledge, the student’s character and conduct ${details.studying ? 'are' : 'were'} ${details.fields.conduct}.`, ...purpose]
+}

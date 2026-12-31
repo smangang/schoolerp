@@ -1,42 +1,32 @@
 import 'server-only'
-import path from 'node:path'
-import { Document, Font, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
+import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 import { formatDateTime } from '@/lib/dates'
 import { amountInWords, billName, MODE_LABEL, money, receiptNo } from '@/lib/fees'
+import { INK, RED, RULE, SchoolHead, type PdfImage } from '@/lib/pdf'
 import type { SiteInfo } from '@/lib/site'
 import type { Receipt } from '../../../data'
 
-const font = (name: string) => path.join(process.cwd(), 'public', 'fonts', `anek-latin-${name}.ttf`)
-Font.register({ family: 'Anek Latin', fonts: [{ src: font('regular') }, { src: font('bold'), fontWeight: 700 }] })
-// Names are never split over two lines with a hyphen.
-Font.registerHyphenationCallback((word) => [word])
-
 const s = StyleSheet.create({
-  page: { fontFamily: 'Anek Latin', fontSize: 10, color: '#14203f' },
+  page: { fontFamily: 'Anek Latin', fontSize: 10, color: INK },
   copy: { paddingHorizontal: 40 },
   half: { height: '50%', paddingTop: 26, paddingBottom: 18 },
   // On the page itself, so every page of a long receipt keeps its margins.
   full: { paddingVertical: 30 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
-  school: { fontSize: 16, fontWeight: 700 },
   bold: { fontWeight: 700 },
-  line: { borderTopWidth: 0.75, borderColor: '#8391b3', paddingVertical: 3.5 },
-  cancelled: { color: '#a8261d', fontWeight: 700, fontSize: 13 },
-  cut: { position: 'absolute', top: '50%', left: 0, right: 0, borderTopWidth: 0.75, borderStyle: 'dashed', borderColor: '#8391b3' },
+  line: { borderTopWidth: 0.75, borderColor: RULE, paddingVertical: 3.5 },
+  cancelled: { color: RED, fontWeight: 700, fontSize: 13 },
+  cut: { position: 'absolute', top: '50%', left: 0, right: 0, borderTopWidth: 0.75, borderStyle: 'dashed', borderColor: RULE },
 })
 /** More lines than this do not fit on half a page. */
 const HALF_PAGE_LINES = 7
 
-function Copy({ receipt, school, label, half }: { receipt: Receipt; school: SiteInfo; label: string; half: boolean }) {
+function Copy({ receipt, school, logo, label, half }: { receipt: Receipt; school: SiteInfo; logo: PdfImage | null; label: string; half: boolean }) {
   const student = receipt.students
   return (
     <View style={half ? [s.copy, s.half] : s.copy}>
       <View style={s.row}>
-        <View style={{ flexShrink: 1 }}>
-          <Text style={s.school}>{school.school_name}</Text>
-          {school.contact_address && <Text>{school.contact_address.replace(/\s*\n\s*/g, ', ')}</Text>}
-          {school.contact_phone && <Text>{school.contact_phone}</Text>}
-        </View>
+        <SchoolHead school={school} logo={logo} />
         <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
           <Text style={{ fontSize: 13, fontWeight: 700 }}>Fee receipt {receiptNo(receipt.receipt_no)}</Text>
           <Text>{formatDateTime(receipt.paid_at)}</Text>
@@ -63,17 +53,17 @@ function Copy({ receipt, school, label, half }: { receipt: Receipt; school: Site
 }
 
 /** One A4 page to cut in half, or a page for each copy when the receipt is long. */
-export function ReceiptPdf({ receipt, school }: { receipt: Receipt; school: SiteInfo }) {
+export function ReceiptPdf({ receipt, school, logo }: { receipt: Receipt; school: SiteInfo; logo: PdfImage | null }) {
   const half = receipt.transactions.length <= HALF_PAGE_LINES
   const copies = ['Parent’s copy', 'School’s copy']
   return (
     <Document title={`Receipt ${receiptNo(receipt.receipt_no)}`} author={school.school_name}>
       {half ? (
         <Page size="A4" style={s.page}>
-          {copies.map((label) => <Copy key={label} receipt={receipt} school={school} label={label} half />)}
+          {copies.map((label) => <Copy key={label} receipt={receipt} school={school} logo={logo} label={label} half />)}
           <View style={s.cut} />
         </Page>
-      ) : copies.map((label) => <Page key={label} size="A4" style={[s.page, s.full]}><Copy receipt={receipt} school={school} label={label} half={false} /></Page>)}
+      ) : copies.map((label) => <Page key={label} size="A4" style={[s.page, s.full]}><Copy receipt={receipt} school={school} logo={logo} label={label} half={false} /></Page>)}
     </Document>
   )
 }

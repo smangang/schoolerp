@@ -12,6 +12,9 @@ export interface SiteInfo {
   principal_message: string | null
   principal_photo_path: string | null
   admissions_open: boolean
+  school_logo_path: string | null
+  /** The board and its numbers for this school, as printed on certificates. */
+  affiliation: string | null
 }
 
 export const getSiteInfo = cache(async (): Promise<SiteInfo> => {

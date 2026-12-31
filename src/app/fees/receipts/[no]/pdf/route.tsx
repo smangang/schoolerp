@@ -1,5 +1,5 @@
-import { renderToBuffer } from '@react-pdf/renderer'
 import { receiptNo } from '@/lib/fees'
+import { pdfResponse, readImage } from '@/lib/pdf'
 import { getSiteInfo } from '@/lib/site'
 import { getReceipt } from '../../../data'
 import { ReceiptPdf } from './receipt-pdf'
@@ -8,8 +8,6 @@ import { ReceiptPdf } from './receipt-pdf'
 export async function GET(_: Request, { params }: { params: Promise<{ no: string }> }) {
   const [receipt, school] = await Promise.all([getReceipt((await params).no), getSiteInfo()])
   if (!receipt) return new Response('Not found', { status: 404 })
-  const pdf = await renderToBuffer(<ReceiptPdf receipt={receipt} school={school} />)
-  return new Response(new Uint8Array(pdf), {
-    headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename="${receiptNo(receipt.receipt_no)}.pdf"`, 'cache-control': 'private, no-store' },
-  })
+  const logo = await readImage('school-assets', school.school_logo_path)
+  return pdfResponse(<ReceiptPdf receipt={receipt} school={school} logo={logo} />, receiptNo(receipt.receipt_no))
 }

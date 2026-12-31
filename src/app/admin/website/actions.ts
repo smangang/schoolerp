@@ -49,7 +49,7 @@ async function uploadPhotos(supabase: Client, files: File[], folder: string): Pr
   return { paths }
 }
 
-const photosIn = (form: FormData) => form.getAll('photos').filter((file): file is File => file instanceof File && file.size > 0)
+const photosIn = (form: FormData, key = 'photos') => form.getAll(key).filter((file): file is File => file instanceof File && file.size > 0)
 
 export async function saveContent(form: FormData): Promise<SaveResult> {
   if (!(await isAdmin())) return NOT_SAVED
@@ -114,7 +114,7 @@ export async function deleteContent(id: string): Promise<SaveResult> {
 export async function saveDetails(form: FormData): Promise<SaveResult> {
   if (!(await isAdmin())) return NOT_SAVED
   const row: Record<string, string | boolean | null> = { admissions_open: form.get('admissions_open') === 'on' }
-  const LIMITS = { school_name: 200, contact_address: 500, contact_phone: 60, contact_email: 254, principal_name: 200, principal_message: 5000 }
+  const LIMITS = { school_name: 200, contact_address: 500, contact_phone: 60, contact_email: 254, principal_name: 200, principal_message: 5000, affiliation: 200 }
   for (const [key, limit] of Object.entries(LIMITS)) {
     const value = text(form, key)
     if (value.length > limit) return { error: `Shorten the ${key.replace('_', ' ')} to ${limit} characters.` }
@@ -123,19 +123,30 @@ export async function saveDetails(form: FormData): Promise<SaveResult> {
   if (!row.school_name) return { error: 'Enter the school’s name.' }
 
   const supabase = await createClient()
-  const { data: before } = await supabase.from('system_settings').select('principal_photo_path').maybeSingle()
+  const { data: before } = await supabase.from('system_settings').select('principal_photo_path, school_logo_path').maybeSingle()
   if (!before) return NOT_SAVED
-  const uploaded = await uploadPhotos(supabase, photosIn(form).slice(0, 1), 'principal')
-  if ('error' in uploaded) return uploaded
-  const replaced = uploaded.paths.length > 0 || !form.getAll('keep').includes(before.principal_photo_path ?? '')
-  if (replaced) row.principal_photo_path = uploaded.paths[0] ?? null
+  const added: string[] = []
+  const replaced: string[] = []
+  for (const [column, key, folder] of [['principal_photo_path', 'photos', 'principal'], ['school_logo_path', 'logo', 'logo']] as const) {
+    const uploaded = await uploadPhotos(supabase, photosIn(form, key).slice(0, 1), folder)
+    if ('error' in uploaded) {
+      await removePhotos(supabase, added)
+      return uploaded
+    }
+    added.push(...uploaded.paths)
+    const old: string | null = before[column]
+    if (uploaded.paths.length || !form.getAll('keep').includes(old ?? '')) {
+      row[column] = uploaded.paths[0] ?? null
+      if (old) replaced.push(old)
+    }
+  }
 
   const { data, error } = await supabase.from('system_settings').update(row).not('id', 'is', null).select('id')
   if (error || !data.length) {
     if (error) console.error('Saving website details failed:', error.message)
-    await removePhotos(supabase, uploaded.paths)
+    await removePhotos(supabase, added)
     return NOT_SAVED
   }
-  if (replaced && before.principal_photo_path) await removePhotos(supabase, [before.principal_photo_path])
+  await removePhotos(supabase, replaced)
   redirect('/admin/website')
 }

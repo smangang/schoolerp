@@ -77,9 +77,10 @@ const ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
 const SCALE: [number, string][] = [[10_000_000, 'crore'], [100_000, 'lakh'], [1000, 'thousand'], [100, 'hundred']]
 
-function words(n: number): string {
+/** 1250 as "one thousand two hundred fifty". Empty for 0. */
+export function numberInWords(n: number): string {
   for (const [size, name] of SCALE) {
-    if (n >= size) return [words(Math.floor(n / size)), name, words(n % size)].filter(Boolean).join(' ')
+    if (n >= size) return [numberInWords(Math.floor(n / size)), name, numberInWords(n % size)].filter(Boolean).join(' ')
   }
   return n < 20 ? ONES[n] : [TENS[Math.floor(n / 10)], ONES[n % 10]].filter(Boolean).join('-')
 }
@@ -88,5 +89,5 @@ function words(n: number): string {
 export function amountInWords(amount: number): string {
   const whole = Math.floor(paise(amount) / 100)
   const rest = paise(amount) % 100
-  return `Rupees ${words(whole) || 'zero'}${rest ? ` and ${words(rest)} paise` : ''} only`
+  return `Rupees ${numberInWords(whole) || 'zero'}${rest ? ` and ${numberInWords(rest)} paise` : ''} only`
 }
