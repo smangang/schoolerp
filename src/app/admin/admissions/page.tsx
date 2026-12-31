@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { STATUS_LABEL, STATUSES, type AdmissionStatus } from '@/lib/admission-form'
 import { formatDate } from '@/lib/dates'
+import { searchFilter } from '@/lib/search'
 import { createClient } from '@/lib/supabase/server'
 import { cn } from '@/lib/utils'
 
@@ -35,9 +36,8 @@ export default async function AdmissionsPage({ searchParams }: { searchParams: P
     .order('id')
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
   if (status) query = query.eq('status', status)
-  // These characters have a meaning of their own inside a PostgREST filter.
-  const term = search.replace(/[%_*,()"\\:]/g, ' ').trim()
-  if (term) query = query.or(['applicant_name', 'parent_name', 'phone', 'reference_no'].map((column) => `${column}.ilike.%${term}%`).join(','))
+  const filter = searchFilter(['applicant_name', 'parent_name', 'phone', 'reference_no'], search)
+  if (filter) query = query.or(filter)
   const { data, count, error } = await query.returns<Row[]>()
   // Asking for a page past the end is an error to PostgREST and an empty list to people.
   if (error && error.code !== 'PGRST103') throw new Error(`Reading admissions failed: ${error.message}`)

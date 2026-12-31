@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { buttonVariants } from '@/components/ui/button'
 import { DOCUMENTS, isUuid, type AdmissionDocument, type AdmissionStatus } from '@/lib/admission-form'
 import { formatDate, formatDateTime } from '@/lib/dates'
 import { getSession } from '@/lib/session'
@@ -25,12 +26,13 @@ interface Admission {
   office_note: string | null
   created_at: string
   classes: { name: string } | null
+  students: { id: string } | null
 }
 
 export default async function AdmissionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   if (!isUuid(id)) notFound()
-  const { data } = await (await createClient()).from('admissions').select('*, classes(name)').eq('id', id).maybeSingle<Admission>()
+  const { data } = await (await createClient()).from('admissions').select('*, classes(name), students(id)').eq('id', id).maybeSingle<Admission>()
   if (!data) notFound()
   const canDelete = (await getSession())?.role === 'super_admin'
 
@@ -75,7 +77,14 @@ export default async function AdmissionPage({ params }: { params: Promise<{ id: 
             ) : <p className="text-muted-foreground">The family did not attach any documents.</p>}
           </section>
         </div>
-        <ProgressForm id={data.id} name={data.applicant_name} status={data.status} note={data.office_note ?? ''} canDelete={canDelete} />
+        <div className="space-y-6">
+          {data.students ? (
+            <Link href={`/admin/students/${data.students.id}`} className={buttonVariants({ variant: 'outline' })}>Open the student record</Link>
+          ) : data.status === 'Approved' && (
+            <Link href={`/admin/students/new?admission=${data.id}`} className={buttonVariants()}>Add as a student</Link>
+          )}
+          <ProgressForm id={data.id} name={data.applicant_name} status={data.status} note={data.office_note ?? ''} canDelete={canDelete} />
+        </div>
       </div>
     </main>
   )

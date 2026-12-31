@@ -1,4 +1,5 @@
 'use server'
+import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { isUuid, STATUSES, type AdmissionDocument } from '@/lib/admission-form'
 import { createClient } from '@/lib/supabase/server'
@@ -11,7 +12,9 @@ export async function saveProgress(id: string, status: string, note: string): Pr
   if (note.length > 2000) return { error: 'Shorten the note to 2,000 characters.' }
   const { data, error } = await (await createClient())
     .from('admissions').update({ status, office_note: note.trim() || null }).eq('id', id).select('id')
-  return error || !data.length ? { error: NOT_SAVED } : {}
+  if (error || !data.length) return { error: NOT_SAVED }
+  revalidatePath(`/admin/admissions/${id}`)
+  return {}
 }
 
 export async function deleteAdmission(id: string): Promise<{ error?: string }> {

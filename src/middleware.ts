@@ -11,6 +11,7 @@ export const config = { runtime: 'nodejs' }
 /** Which role each area needs, most specific first. Row-level security enforces the same in the database. */
 const AREAS: Record<string, string[]> = {
   '/admin/admissions': ['super_admin', 'accountant'],
+  '/admin/students': ['super_admin', 'accountant'],
   '/admin': ['super_admin'],
 }
 

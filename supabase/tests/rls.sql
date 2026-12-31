@@ -91,6 +91,8 @@ select pg_temp.check_count('visitor sees published notices only', $$select * fro
 select pg_temp.check_refused('visitor skips the admission form', $$insert into admissions (applicant_name, parent_name, phone) values ('A', 'B', '9876543210')$$);
 select pg_temp.check_count('visitor reads website details', 'select * from site_info()', 1);
 select pg_temp.check_refused('visitor adds a class', $$select save_class(null, 'x', null)$$);
+select pg_temp.check_refused('visitor looks up students', $$select student_import_lookup(array['T-1'])$$);
+select pg_temp.check_refused('visitor asks for the latest number', 'select latest_admission_no()');
 select pg_temp.check_refused('visitor lists staff', 'select * from staff_accounts()');
 select pg_temp.check_refused('visitor makes a super admin', $$select create_first_super_admin('00000000-0000-0000-0000-000000000006', 'x')$$);
 
@@ -137,6 +139,10 @@ select pg_temp.check_refused('clerk edits a payment', 'update transactions set a
 select pg_temp.check_refused('clerk deletes a payment', 'delete from transactions');
 select pg_temp.check_refused('clerk promotes themself', $$update profiles set role = 'super_admin' where id = '00000000-0000-0000-0000-000000000002'$$);
 select pg_temp.check_refused('clerk changes fee structure', 'update fee_structures set amount = 1');
+select pg_temp.check_allowed('clerk adds a student', $$insert into students (full_name, admission_no, class_id, guardian_phone) values ('N', 'T-3', '20000000-0000-0000-0000-000000000002', '98765 43210')$$);
+select pg_temp.check_allowed('clerk edits a student', $$update students set guardian_name = 'G' where admission_no = 'T-3'$$);
+select pg_temp.check_refused('clerk deletes a student', $$delete from students where admission_no = 'T-3'$$);
+select pg_temp.check_count('import finds numbers already used', $$select 1 where student_import_lookup(array['t-1', 'T-9']) -> 'existing' = '["t-1"]'$$, 1);
 select pg_temp.check_refused('clerk adds a class', $$select save_class(null, 'x', null)$$);
 select pg_temp.check_refused('clerk changes the school year', $$select set_current_year('10000000-0000-0000-0000-000000000001')$$);
 select pg_temp.check_refused('clerk assigns a teacher', 'update sections set class_teacher_id = null');
@@ -157,6 +163,8 @@ select pg_temp.check_refused('teacher marks another class', $$insert into attend
 select pg_temp.check_allowed('teacher enters marks', $$insert into exam_marks values ('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 40, 50)$$);
 select pg_temp.check_count('teacher cannot see fees', 'select * from fee_invoices', 0);
 select pg_temp.check_count('teacher cannot see admissions', 'select * from admissions', 0);
+select pg_temp.check_refused('teacher edits a student', $$update students set guardian_phone = null$$);
+select pg_temp.check_count('teacher lookup shows own students only', $$select 1 where student_import_lookup(array['T-1', 'T-2']) -> 'existing' = '["t-1"]'$$, 1);
 select pg_temp.check_count('teacher sees parent of own student', $$select * from profiles where role = 'parent'$$, 1);
 select pg_temp.act_as('00000000-0000-0000-0000-000000000004');
 select pg_temp.check_count('other teacher does not', $$select * from profiles where role = 'parent'$$, 0);

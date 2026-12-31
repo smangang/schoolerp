@@ -7,6 +7,7 @@ import { AdminNav } from './admin-nav'
 
 const LINKS = [
   { href: '/admin/admissions', label: 'Admissions', roles: ['super_admin', 'accountant'] },
+  { href: '/admin/students', label: 'Students', roles: ['super_admin', 'accountant'] },
   { href: '/admin/classes', label: 'Classes', roles: ['super_admin'] },
   { href: '/admin/website', label: 'Website', roles: ['super_admin'] },
   { href: '/admin/staff', label: 'Staff', roles: ['super_admin'] },
