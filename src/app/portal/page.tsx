@@ -12,7 +12,8 @@ export default async function PortalPage() {
   const session = await getSession()
   if (!session) redirect('/login')
   if (session.role && session.mustChangePassword) redirect('/portal/password')
-  if (session.role === 'super_admin' || session.role === 'accountant') redirect('/admin/admissions')
+  if (session.role === 'super_admin') redirect('/today')
+  if (session.role === 'accountant') redirect('/admin/admissions')
   if (session.role === 'teacher') redirect('/attendance')
   if (session.role === 'parent' || session.role === 'student') redirect('/family')
   return (

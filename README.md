@@ -82,6 +82,11 @@ whether or not internet access to the portal is on, as long as the server PC has
 - **Turn off account** closes the portal to someone who has left and keeps their past work.
 - Everyone can change their own password by clicking their name at the top.
 
+## Today
+
+- The super admin lands on **Today** after signing in. It shows what waits for a decision, attendance, who is on leave, fees and expenses of
+  the day and the month, and the exams and meetings of the next 14 days. Every figure leads to the screen it comes from.
+
 ## Classes
 
 - **Classes** holds the school year, classes, sections, class teachers and subjects. Class 1 to 12 are there from the start;
