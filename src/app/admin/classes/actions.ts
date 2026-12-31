@@ -151,7 +151,7 @@ export async function deleteSubject(id: string): Promise<ActionOutcome> {
   const supabase = await adminClient()
   if (!supabase || !isUuid(id)) return REFUSED
   const { data, error } = await supabase.from('subjects').delete().eq('id', id).select('name')
-  if (error || !data.length) return explain(error, { 23503: 'This subject is used in the timetable, an exam or homework, so it cannot be deleted.' })
+  if (error || !data.length) return explain(error, { 23503: 'This subject is used in the timetable, an exam, homework or a quiz, so it cannot be deleted.' })
   return finish(`${data[0].name} deleted`)
 }
 

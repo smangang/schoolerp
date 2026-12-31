@@ -6,14 +6,15 @@ import { cn } from '@/lib/utils'
 const PAGES = [
   { path: '', label: 'Overview' },
   { path: '/homework', label: 'Homework' },
+  { path: '/quizzes', label: 'Quizzes' },
   { path: '/attendance', label: 'Attendance' },
   { path: '/timetable', label: 'Timetable' },
   { path: '/fees', label: 'Fees', only: 'parent' },
   { path: '/results', label: 'Results' },
   { path: '/id-card', label: 'ID card', only: 'student' },
 ]
-/** Someone who has left has no more homework, lessons or ID card. */
-const ENDED = ['/homework', '/timetable', '/id-card']
+/** Someone who has left has no more homework, quizzes, lessons or ID card. */
+const ENDED = ['/homework', '/quizzes', '/timetable', '/id-card']
 
 /** The children, when there is more than one, and the screens of the one being looked at. */
 export function FamilyNav({ student, family }: { student: boolean; family: { id: string; name: string; here: boolean }[] }) {

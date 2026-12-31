@@ -139,6 +139,7 @@ select pg_temp.check_refused('visitor reads dues', 'select * from fee_accounts')
 select pg_temp.check_refused('visitor reads the collection', 'select fee_collection(current_date, current_date)');
 select pg_temp.check_refused('visitor makes bills', $$select make_bills('2026-12-01', null, '[]')$$);
 select pg_temp.check_refused('visitor makes a certificate', $$select issue_certificate('b0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', 'Bonafide', '{"name":"Child"}')$$);
+select pg_temp.check_refused('visitor reads a quiz', $$select quiz_paper('d0000000-0000-0000-0000-000000000001')$$);
 select pg_temp.check_refused('visitor lists staff', 'select * from staff_accounts()');
 select pg_temp.check_refused('visitor makes a super admin', $$select create_first_super_admin('00000000-0000-0000-0000-000000000006', 'x')$$);
 
@@ -309,6 +310,13 @@ select pg_temp.check_allowed('teacher sets homework', $$insert into homework (id
 select pg_temp.check_allowed('subject teacher sets it for the whole class', $$insert into homework (id, class_id, section_id, subject_id, title) values ('c0000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', null, '40000000-0000-0000-0000-000000000001', 'Sums')$$);
 select pg_temp.check_refused('teacher signs homework as someone else', $$insert into homework (class_id, subject_id, title, teacher_id) values ('20000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'x', '00000000-0000-0000-0000-000000000004')$$);
 select pg_temp.check_allowed('teacher adds a file', $$insert into storage.objects (bucket_id, name) values ('homework', 'c0000000-0000-0000-0000-000000000001/a.jpg')$$);
+select pg_temp.check_allowed('teacher shares a quiz', $$select save_quiz('d0000000-0000-0000-0000-000000000001', 'Sums', '[{"text":"2+2","options":["3","4"],"answer":1,"why":""},{"text":"3+3","options":["6","7","8"],"answer":0,"why":"Double 3"}]', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', true)$$);
+select pg_temp.check_allowed('teacher keeps a draft for the class', $$select save_quiz('d0000000-0000-0000-0000-000000000002', 'Sums', '[{"text":"2+2","options":["3","4"],"answer":1,"why":""},{"text":"3+3","options":["6","7","8"],"answer":0,"why":"Double 3"}]', '40000000-0000-0000-0000-000000000001')$$);
+select pg_temp.check_refused('a quiz without a right answer', $$select save_quiz('d0000000-0000-0000-0000-000000000003', 'Sums', '[{"text":"2+2","options":["3","4"],"answer":2,"why":""},{"text":"3+3","options":["6","7","8"],"answer":0,"why":"Double 3"}]', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', true)$$);
+select pg_temp.check_refused('a quiz with one option', $$select save_quiz('d0000000-0000-0000-0000-000000000003', 'Sums', '[{"text":"x","options":["a"],"answer":0,"why":""}]', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', true)$$);
+select pg_temp.check_refused('teacher writes past save_quiz', $$update quizzes set title = 'x'$$);
+select pg_temp.check_refused('teacher writes questions directly', $$update quiz_questions set questions = '[]'$$);
+select pg_temp.check_missing('changing a quiz that is gone', $$select save_quiz('d0000000-0000-0000-0000-000000000009', 'Sums', '[{"text":"2+2","options":["3","4"],"answer":1,"why":""},{"text":"3+3","options":["6","7","8"],"answer":0,"why":"Double 3"}]')$$);
 select pg_temp.check_count('teacher cannot see fees', 'select * from fee_invoices', 0);
 select pg_temp.check_count('teacher cannot see certificates', 'select * from certificates', 0);
 select pg_temp.check_refused('teacher makes a certificate', $$select issue_certificate('b0000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000001', 'Bonafide', '{"name":"Child"}')$$);
@@ -330,6 +338,12 @@ select pg_temp.check_refused('other teacher sets homework there', $$insert into 
 select pg_temp.check_refused('other teacher changes homework', $$update homework set title = 'x'$$);
 select pg_temp.check_count('other teacher sees no homework files', $$select * from storage.objects where bucket_id = 'homework'$$, 0);
 select pg_temp.check_refused('other teacher adds a file', $$insert into storage.objects (bucket_id, name) values ('homework', 'c0000000-0000-0000-0000-000000000001/b.jpg')$$);
+select pg_temp.check_count('other teacher sees no quizzes', $$select 1 from quizzes union all select 1 from quiz_questions$$, 0);
+select pg_temp.check_refused('other teacher sets a quiz there', $$select save_quiz('d0000000-0000-0000-0000-000000000004', 'Sums', '[{"text":"2+2","options":["3","4"],"answer":1,"why":""},{"text":"3+3","options":["6","7","8"],"answer":0,"why":"Double 3"}]', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', true)$$);
+select pg_temp.check_refused('other teacher changes a quiz', $$select save_quiz('d0000000-0000-0000-0000-000000000001', 'Sums', '[{"text":"2+2","options":["3","4"],"answer":1,"why":""},{"text":"3+3","options":["6","7","8"],"answer":0,"why":"Double 3"}]')$$);
+select pg_temp.check_refused('other teacher hides a quiz', $$update quizzes set shared = false$$);
+select pg_temp.check_refused('other teacher deletes a quiz', $$delete from quizzes$$);
+select pg_temp.check_count('other teacher sees no quiz results', $$select 1 where quiz_results('d0000000-0000-0000-0000-000000000001') is not null$$, 0);
 select pg_temp.check_refused('other teacher clears marks', 'delete from exam_marks');
 select pg_temp.check_count('other teacher gets an empty sheet', $$select * from marks_sheet('60000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001')$$, 0);
 select pg_temp.check_count('other teacher sees no results', $$select 1 where exam_results('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001') is not null$$, 0);
@@ -339,6 +353,7 @@ select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
 select pg_temp.check_count('clerk reads attendance', $$select * from attendance_overview(app.school_today()) where class_name = 'T1' and late = 1$$, 1);
 select pg_temp.check_count('clerk sees no marks before publishing', $$select 1 from exam_marks union all select 1 where exam_results('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001') is not null$$, 0);
 select pg_temp.check_count('clerk sees no homework', 'select * from homework', 0);
+select pg_temp.check_count('clerk sees no quizzes', $$select 1 from quizzes union all select 1 from quiz_questions$$, 0);
 select pg_temp.check_refused('clerk changes attendance', $$update attendance set status = 'Present'$$);
 select pg_temp.check_refused('clerk marks attendance', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() - 1)$$);
 
@@ -364,6 +379,9 @@ select pg_temp.check_count('parent sees receipt', 'select * from receipts r join
 select pg_temp.check_count('parent sees homework and its file', $$select 1 from homework where class_id = '20000000-0000-0000-0000-000000000001' union all select 1 from storage.objects where bucket_id = 'homework'$$, 3);
 select pg_temp.check_refused('parent sets homework', $$insert into homework (id, class_id, section_id, subject_id, title) values ('c0000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Sums')$$);
 select pg_temp.check_refused('parent adds a file', $$insert into storage.objects (bucket_id, name) values ('homework', 'c0000000-0000-0000-0000-000000000001/c.jpg')$$);
+select pg_temp.check_count('parent sees shared quizzes, not the answers', $$select 1 from quizzes union all select 1 from quiz_questions$$, 1);
+select pg_temp.check_count('parent is given no paper', $$select 1 where quiz_paper('d0000000-0000-0000-0000-000000000001') is not null$$, 0);
+select pg_temp.check_missing('parent answers a quiz', $$select finish_quiz('e0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001', 1, '{1,0}')$$);
 select pg_temp.check_count('marks hidden before publishing', 'select * from exam_marks', 0);
 select pg_temp.check_count('result hidden before publishing', $$select 1 where child_result('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001') is not null$$, 0);
 select pg_temp.check_refused('parent works out a whole section', $$select app.exam_sheet('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001')$$);
@@ -431,6 +449,49 @@ select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
 select pg_temp.check_clash('teacher saves published marks', $$select save_marks('60000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '{}')$$);
 select pg_temp.check_refused('teacher clears published marks', 'delete from exam_marks');
 select pg_temp.check_refused('teacher edits published marks', 'update exam_marks set marks_obtained = 50');
+
+\echo Practice quizzes
+select pg_temp.act_as('00000000-0000-0000-0000-000000000006');
+select pg_temp.check_count('student sees shared quizzes, not the answers', $$select 1 from quizzes union all select 1 from quiz_questions$$, 1);
+select pg_temp.check_count('the paper has no answers', $$select 1 where quiz_paper('d0000000-0000-0000-0000-000000000001') -> 'questions' -> 0 = '{"text":"2+2","options":["3","4"]}' and quiz_paper('d0000000-0000-0000-0000-000000000001')::text !~ 'answer|why'$$, 1);
+select pg_temp.check_missing('student answers a draft', $$select finish_quiz('e0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000002', 1, '{1,0}')$$);
+select pg_temp.check_refused('too few answers', $$select finish_quiz('e0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001', 1, '{1}')$$);
+select pg_temp.check_refused('an option that is not there', $$select finish_quiz('e0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001', 1, '{2,0}')$$);
+select pg_temp.check_allowed('student answers', $$select finish_quiz('e0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001', 1, '{1,NULL}')$$);
+select pg_temp.check_allowed('the same answers sent again', $$select finish_quiz('e0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001', 1, '{1,NULL}')$$);
+select pg_temp.check_allowed('a second try', $$select finish_quiz('e0000000-0000-0000-0000-000000000002', 'd0000000-0000-0000-0000-000000000001', 1, '{1,1}')$$);
+select pg_temp.check_count('marked once each', $$select 1 from quiz_attempts where score = 1 and total = 2$$, 2);
+select pg_temp.check_count('the review shows the answers', $$select 1 where quiz_review('e0000000-0000-0000-0000-000000000001') -> 'questions' -> 1 ->> 'why' = 'Double 3'$$, 1);
+select pg_temp.check_refused('student changes a score', $$update quiz_attempts set score = 2$$);
+select pg_temp.check_refused('student adds an attempt', $$insert into quiz_attempts values ('e0000000-0000-0000-0000-000000000005', 'd0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '{1,0}', 2, 2)$$);
+select pg_temp.check_refused('student writes a quiz', $$select save_quiz('d0000000-0000-0000-0000-000000000005', 'Sums', '[{"text":"2+2","options":["3","4"],"answer":1,"why":""},{"text":"3+3","options":["6","7","8"],"answer":0,"why":"Double 3"}]', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', true)$$);
+select pg_temp.check_refused('student shares a draft', $$update quizzes set shared = true$$);
+select pg_temp.check_refused('student deletes a quiz', $$delete from quizzes$$);
+select pg_temp.check_count('student sees no quiz results', $$select 1 where quiz_results('d0000000-0000-0000-0000-000000000001') is not null$$, 0);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
+select pg_temp.check_count('parent sees the review of own child', $$select 1 where quiz_review('e0000000-0000-0000-0000-000000000001') ->> 'score' = '1'$$, 1);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_count('teacher sees who tried', $$select 1 from jsonb_array_elements(quiz_results('d0000000-0000-0000-0000-000000000001') -> 'students') s where s ->> 'tries' = '2' and s ->> 'first' = '1'$$, 1);
+select pg_temp.check_count('and which questions were right', $$select 1 where quiz_results('d0000000-0000-0000-0000-000000000001') -> 'right' = '[1, 0]'$$, 1);
+do $$ begin
+  begin perform save_quiz('d0000000-0000-0000-0000-000000000001', 'Sums', '[{"text":"2+2","options":["3","4"],"answer":1,"why":""}]'); exception when sqlstate 'QZ001' then raise notice 'ok   an answered quiz keeps its questions (refused)'; return; end;
+  raise exception 'FAIL an answered quiz lost a question';
+end $$;
+select pg_temp.check_allowed('teacher corrects an answer', $$select save_quiz('d0000000-0000-0000-0000-000000000001', 'Sums', '[{"text":"2+2","options":["3","4"],"answer":1,"why":""},{"text":"3+3","options":["6","7","8"],"answer":1,"why":"Double 3"}]')$$);
+select pg_temp.check_count('teacher sees no quizzes of colleagues', $$select * from quizzes$$, 2);
+select pg_temp.check_allowed('teacher hides the quiz', $$update quizzes set shared = false where id = 'd0000000-0000-0000-0000-000000000001'$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000006');
+select pg_temp.check_count('scores follow the correction', $$select 1 from quiz_attempts where score = 2$$, 1);
+select pg_temp.check_count('a hidden quiz is closed', $$select 1 from quizzes union all select 1 where quiz_paper('d0000000-0000-0000-0000-000000000001') is not null or quiz_review('e0000000-0000-0000-0000-000000000001') is not null$$, 0);
+select pg_temp.check_missing('and takes no answers', $$select finish_quiz('e0000000-0000-0000-0000-000000000003', 'd0000000-0000-0000-0000-000000000001', 1, '{1,0}')$$);
+reset role;
+update subjects set teacher_id = null where id = '40000000-0000-0000-0000-000000000001'; delete from timetables where subject_id = '40000000-0000-0000-0000-000000000001';
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_count('a former teacher sees no results', $$select 1 where quiz_results('d0000000-0000-0000-0000-000000000001') is not null$$, 0);
+select pg_temp.check_refused('a former teacher sets a quiz', $$select save_quiz('d0000000-0000-0000-0000-000000000006', 'Sums', '[{"text":"2+2","options":["3","4"],"answer":1,"why":""},{"text":"3+3","options":["6","7","8"],"answer":0,"why":"Double 3"}]', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', true)$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_count('admin sees results', $$select 1 where quiz_results('d0000000-0000-0000-0000-000000000001') is not null$$, 1);
+select pg_temp.check_allowed('admin deletes quizzes', $$delete from quizzes$$);
 
 \echo Deactivated account
 select pg_temp.act_as('00000000-0000-0000-0000-000000000007');

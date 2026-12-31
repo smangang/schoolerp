@@ -10,6 +10,7 @@ import { getSession } from '@/lib/session'
 import { STUDENT_STATUS_LABEL } from '@/lib/students'
 import { className, getChild, getChildExams, getChildResult, getUnpaid } from '../data'
 import { getChildHomework } from '../homework-list'
+import { getChildQuizzes } from '../quiz-data'
 
 export const metadata: Metadata = { title: 'Overview' }
 const SHOWN = 4
@@ -33,8 +34,8 @@ export default async function ChildPage({ params }: { params: Promise<{ id: stri
   const here = child.status === 'Active'
   // Fees are between the school and the parents.
   const parent = (await getSession())?.role === 'parent'
-  const [year, bills, exams, homework] = await Promise.all([
-    getYearAttendance(child.id), parent ? getUnpaid(child.id) : [], getChildExams(child.id), here ? getChildHomework(child, { size: SHOWN }) : null,
+  const [year, bills, exams, homework, quizzes] = await Promise.all([
+    getYearAttendance(child.id), parent ? getUnpaid(child.id) : [], getChildExams(child.id), here ? getChildHomework(child, { size: SHOWN }) : null, here ? getChildQuizzes(child) : null,
   ])
   const latest = exams[0]
   const result = latest && (await getChildResult(latest.id, child.id))
@@ -43,6 +44,7 @@ export default async function ChildPage({ params }: { params: Promise<{ id: stri
   const total = attended(year.days.map(({ status }) => status))
   const away = year.days.find(({ status, date }) => status !== 'Present' && date !== now)
   const overdue = sum(bills.filter(({ due_date }) => due_date < now).map(({ balance }) => balance))
+  const untried = quizzes?.rows.filter(({ tries }) => !tries) ?? []
   const base = `/family/${child.id}`
   return (
     <main className="mx-auto max-w-3xl px-4 pt-6 pb-16 sm:px-6">
@@ -68,6 +70,15 @@ export default async function ChildPage({ params }: { params: Promise<{ id: stri
                 {homework.rows.map((row) => <li key={row.id} className="flex flex-wrap justify-between gap-x-6 py-1"><span className="min-w-0 break-words"><strong>{paperName(row.subjects)}</strong>: {row.title}</span><span className="text-muted-foreground">{dueLabel(row.due_date, now)}</span></li>)}
               </ul>
             ) : <p>Nothing is due.</p>}
+          </Part>
+        )}
+        {quizzes && quizzes.count > 0 && (
+          <Part title="Practice quizzes" href={`${base}/quizzes`} more="Open quizzes">
+            {untried.length ? (
+              <ul className="mt-1">
+                {untried.slice(0, SHOWN).map((row) => <li key={row.id} className="flex flex-wrap justify-between gap-x-6 py-1"><span className="min-w-0 break-words"><strong>{paperName(row.subjects)}</strong>: {row.title}</span><span className="text-muted-foreground">Not tried yet</span></li>)}
+              </ul>
+            ) : <p>No new ones to try.</p>}
           </Part>
         )}
         <Part title="Attendance" href={`${base}/attendance`} more="See each day">

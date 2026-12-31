@@ -80,7 +80,7 @@ function Sections({ classId, sections, teachers }: { classId: string; sections: 
                   <div><Small>Section</Small><Input name="name" aria-label="Section name" defaultValue={section.section_name} maxLength={30} required /></div>
                   <div className="order-1 col-span-2 md:order-none md:col-span-1"><Small>Class teacher</Small><TeacherSelect label="Class teacher" value={section.class_teacher_id} teachers={teachers} /></div>
                   <div><Small>Seats</Small><Input name="capacity" aria-label="Seats" type="number" min={1} max={999} defaultValue={section.capacity ?? ''} /></div>
-                  <RowButtons pending={pending} name={`section ${section.section_name}`} onDelete={() => run(() => deleteSection(section.id))} warning={`Delete section ${section.section_name}? Its timetable and homework are deleted too.`} />
+                  <RowButtons pending={pending} name={`section ${section.section_name}`} onDelete={() => run(() => deleteSection(section.id))} warning={`Delete section ${section.section_name}? Its timetable, homework and quizzes are deleted too.`} />
                 </form>
               </li>
             ))}

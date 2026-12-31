@@ -3,7 +3,7 @@
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
-staff accounts, class setup, student records, attendance, the timetable, homework, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
+staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
 receipts, ID cards and certificates).
 Daily backups are here early, from phase 5.
 
@@ -107,6 +107,18 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
 - Homework moves to **Past** after its due date, and notes after 14 days. Parents see the homework of their
   child's class in the same two lists.
 
+## Practice quizzes
+
+- Teachers write multiple-choice questions under **Quizzes** for a subject they teach, in one section or the whole class, and
+  mark the right answers. **Save without sharing** keeps a quiz from students until it is ready. **Copy** reuses it for another class.
+- Students answer in their own account, up to 20 times each quiz. When they finish, the portal shows the score, the right
+  answers and the explanations. The right answers are not sent to the phone before that.
+- An open quiz can be answered without a connection. The answers are kept on the phone and sent when it reaches the school again
+  with the portal open. Opening the page needs a connection.
+- The teacher sees each student's first and best score, and how many got each question right at the first try. Parents see their
+  child's scores and answers. Scores are practice and never count in report cards.
+- Once a student has answered, questions can be corrected, and all scores follow, but not added or removed.
+
 ## Exams and report cards
 
 - The super admin adds an exam under **Exams**, which gives every subject of the chosen classes a paper. **Set papers and dates**
@@ -166,7 +178,8 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
   student, use **Let the student sign in** on their record. Choose the classes that are old enough.
 - Students sign in with their admission number. Capitals make no difference. If the number is corrected on the record, they
   sign in with the new one.
-- They see homework, attendance, the timetable, published results and their ID card, but no fees. They change nothing.
+- They see homework, attendance, the timetable, published results and their ID card, but no fees, and answer practice
+  quizzes. They change nothing else.
 
 ## Website and admissions
 

@@ -53,7 +53,7 @@ export default async function HomeworkPage({ searchParams }: { searchParams: Pro
     <main className="mx-auto max-w-3xl px-4 pb-16 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-4 pt-8 pb-6">
         <h1 className="text-3xl font-bold">Homework</h1>
-        {teacher && <Link href="/homework/new" className={buttonVariants()}>Set homework</Link>}
+        {teacher ? <Link href="/homework/new" className={buttonVariants()}>Set homework</Link> : <Link href="/quizzes" className={buttonVariants({ variant: 'outline' })}>Practice quizzes</Link>}
       </div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <nav aria-label="Which homework" className="flex rounded-lg border bg-card p-1">

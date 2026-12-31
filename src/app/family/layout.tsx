@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { getSchoolName, getSession } from '@/lib/session'
 import { getChildren } from './data'
 import { FamilyNav } from './family-nav'
+import { QuizSender } from './quiz-sender'
 
 export const metadata: Metadata = { title: { default: 'Portal', template: '%s' } }
 
@@ -27,6 +28,7 @@ export default async function FamilyLayout({ children }: { children: React.React
         </div>
         <FamilyNav student={session.role === 'student'} family={family.map(({ id, full_name, status }) => ({ id, name: full_name, here: status === 'Active' }))} />
       </header>
+      {session.role === 'student' && family[0] && <QuizSender student={family[0].id} />}
       {children}
     </>
   )
