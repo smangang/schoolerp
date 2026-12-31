@@ -59,6 +59,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         <div className="flex flex-wrap gap-3">
           <Link href="/admin/students/id-cards" className={buttonVariants({ variant: 'outline' })}>ID cards</Link>
           <Link href="/admin/students/certificates" className={buttonVariants({ variant: 'outline' })}>Certificates</Link>
+          <Link href="/admin/students/parent-accounts" className={buttonVariants({ variant: 'outline' })}>Parent accounts</Link>
           <Link href="/admin/students/import" className={buttonVariants({ variant: 'outline' })}>Import from Excel</Link>
           <Link href="/admin/students/new" className={buttonVariants()}>Add a student</Link>
         </div>

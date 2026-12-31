@@ -151,6 +151,10 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
 - The office opens a student and uses **Add a parent**. The parent signs in with their mobile number and a temporary password,
   which is shown once and replaced at the first sign-in. No email is needed.
 - For brothers and sisters, add the same mobile number to each student. The parent keeps one account and switches between them.
+- For a whole section, use **Students > Parent accounts**. It makes an account from the name and phone number on each record
+  and prints a slip for every parent. The passwords are shown once, so print before leaving the page; **New slips** replaces
+  lost ones for parents who have not signed in yet. Students without a number, or whose number is given under two names, are
+  listed to correct first.
 - **New password** replaces a forgotten one. **Remove** closes that student to the parent at once, and deletes the account when
   no other student is left on it. For a new mobile number, remove the parent and add them again.
 - Parents see homework, attendance, the timetable, unpaid fees with receipts, and results with the report card once they are

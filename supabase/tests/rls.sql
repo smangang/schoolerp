@@ -253,6 +253,8 @@ select pg_temp.check_allowed('clerk links a brother or sister', $$select add_par
 select pg_temp.check_count('the first parent stays the main contact', $$select 1 from student_parents where student_id = '50000000-0000-0000-0000-000000000002' and is_primary_contact and parent_profile_id = '00000000-0000-0000-0000-000000000008'$$, 1);
 select pg_temp.check_count('clerk lists the parents of a student', $$select 1 from parent_accounts('50000000-0000-0000-0000-000000000002') where email = 'u8@test.local' or other_children = '{Child}'$$, 2);
 select pg_temp.check_count('clerk finds parents and nobody else', $$select 1 from find_parent('U8@test.local') union all select 1 from find_parent('u3@test.local')$$, 1);
+select pg_temp.check_count('clerk reads the parents of a section', $$select 1 from jsonb_array_elements(class_parents('30000000-0000-0000-0000-000000000002')) s where s ->> 'full_name' = 'Other child' and jsonb_array_length(s -> 'accounts') = 2$$, 1);
+select pg_temp.check_count('clerk looks up many numbers', $$select 1 from find_parents('{u8@test.local,u3@test.local,x}')$$, 1);
 select pg_temp.check_allowed('clerk asks a parent for a new password', $$select expect_new_password('00000000-0000-0000-0000-000000000005')$$);
 select pg_temp.check_missing('clerk asks a teacher for a new password', $$select expect_new_password('00000000-0000-0000-0000-000000000003')$$);
 select pg_temp.check_refused('clerk changes a parent''s role', $$update profiles set role = 'super_admin' where id = '00000000-0000-0000-0000-000000000005'$$);
@@ -306,6 +308,7 @@ select pg_temp.check_refused('teacher changes the timetable', $$select save_time
 select pg_temp.check_refused('teacher deletes a lesson', 'delete from timetables');
 select pg_temp.check_count('teacher lookup shows own students only', $$select 1 where student_import_lookup(array['T-1', 'T-2']) -> 'existing' = '["t-1"]'$$, 1);
 select pg_temp.check_count('teacher sees parent of own student', $$select * from profiles where role = 'parent'$$, 1);
+select pg_temp.check_count('teacher cannot read sign-in numbers', $$select 1 where class_parents('30000000-0000-0000-0000-000000000001') <> '[]' or exists (select 1 from find_parents('{u5@test.local}'))$$, 0);
 select pg_temp.act_as('00000000-0000-0000-0000-000000000004');
 select pg_temp.check_count('other teacher does not', $$select * from profiles where role = 'parent'$$, 0);
 select pg_temp.check_refused('other teacher changes marks', 'update exam_marks set marks_obtained = 0');
@@ -333,6 +336,7 @@ select pg_temp.check_count('parent sees own class timetable only', 'select * fro
 select pg_temp.check_count('parent cannot use the staff timetable', $$select * from timetable_week('30000000-0000-0000-0000-000000000001', null)$$, 0);
 select pg_temp.check_count('parent sees the week of own child only', $$select 1 from family_timetable('50000000-0000-0000-0000-000000000001') union all select 1 from family_timetable('50000000-0000-0000-0000-000000000002')$$, 1);
 select pg_temp.check_count('parent cannot look up parents', $$select 1 from parent_accounts('50000000-0000-0000-0000-000000000001') union all select 1 from find_parent('u5@test.local')$$, 0);
+select pg_temp.check_count('parent cannot read a section''s parents', $$select 1 where class_parents('30000000-0000-0000-0000-000000000001') <> '[]' or exists (select 1 from find_parents('{u5@test.local}')) or lasting_address() is not null$$, 0);
 select pg_temp.check_refused('parent adds a child', $$select add_parent('00000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000002', 'Father')$$);
 select pg_temp.check_refused('parent adds a child directly', $$insert into student_parents values ('00000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000002', 'Father', false)$$);
 select pg_temp.check_refused('parent removes a parent', $$select remove_parent('00000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000001')$$);
