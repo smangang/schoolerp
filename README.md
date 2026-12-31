@@ -3,7 +3,7 @@
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
-staff accounts, class setup, student records and attendance from phase 3. Daily backups are here early, from phase 5.
+staff accounts, class setup, student records, attendance and the timetable from phase 3. Daily backups are here early, from phase 5.
 
 ## Set up on Windows
 
@@ -84,6 +84,17 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
   message parents yet.
 - **Month register** shows a whole month for a section and prints on A4. A day nobody marked, such as a holiday, does not
   count. Late counts as attended and leave does not.
+
+## Timetable
+
+- The super admin first sets the **Period times**, which are the same for every class. A gap between two periods is a break.
+- To make a class's timetable, choose a subject and tap its periods. Periods where the teacher or room is already busy with
+  another class are striped and cannot be chosen, and the database refuses a clash as well.
+- **Copy to the other days** repeats one day through the week, leaving out what would clash.
+- When a teacher leaves, **Timetable** lists the lessons that need someone new. Choose the new teacher for the subject and
+  hand over all its lessons in one step.
+- Teachers see their own week, starting with today on a phone. Any timetable prints on one A4 page.
+- A teacher in the timetable of a section can also mark its attendance.
 
 ## Website and admissions
 

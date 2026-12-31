@@ -6,7 +6,7 @@ import { today } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/server'
 import { cn } from '@/lib/utils'
 import { getSection } from '../../section'
-import { PrintButton } from './print-button'
+import { PrintButton } from '@/components/print-button'
 
 export const metadata: Metadata = { title: 'Month register' }
 

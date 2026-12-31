@@ -103,7 +103,7 @@ function Subjects({ classId, subjects, teachers, others }: { classId: string; su
     <section aria-labelledby="subjects">
       <h2 id="subjects" className="text-xl font-bold">Subjects</h2>
       <p className="mb-4 text-muted-foreground">
-        The teacher named here teaches the subject to every section. If sections have different teachers, choose “Nobody yet” and set them in the timetable when it is ready.
+        The teacher named here teaches the subject to every section. If sections have different teachers, choose “Nobody yet” and set them in the timetable.
       </p>
       {subjects.length > 0 && (
         <>

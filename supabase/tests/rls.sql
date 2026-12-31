@@ -44,6 +44,17 @@ begin
   raise notice 'ok   %', label;
 end $$;
 
+-- Passes when a rule about the data refuses the statement.
+create function pg_temp.check_clash(label text, statement text) returns void language plpgsql as $$
+begin
+  begin
+    execute statement;
+  exception when unique_violation or foreign_key_violation or raise_exception then
+    raise notice 'ok   % (refused)', label; return;
+  end;
+  raise exception 'FAIL %: was allowed', label;
+end $$;
+
 -- People: 1 admin, 2 accountant, 3 teacher of 1-A, 4 teacher of 2-A, 5 parent, 6 student, 7 deactivated admin
 insert into auth.users (id, email)
   select ('00000000-0000-0000-0000-00000000000' || n)::uuid, 'u' || n || '@test.local' from generate_series(1, 7) n;
@@ -110,6 +121,7 @@ select pg_temp.check_refused('visitor looks up students', $$select student_impor
 select pg_temp.check_refused('visitor asks for the latest number', 'select latest_admission_no()');
 select pg_temp.check_refused('visitor reads attendance', 'select * from attendance_overview(current_date)');
 select pg_temp.check_refused('visitor asks for a backup', 'select request_backup()');
+select pg_temp.check_refused('visitor reads a timetable', $$select * from timetable_week('30000000-0000-0000-0000-000000000001', null)$$);
 select pg_temp.check_refused('visitor lists staff', 'select * from staff_accounts()');
 select pg_temp.check_refused('visitor makes a super admin', $$select create_first_super_admin('00000000-0000-0000-0000-000000000006', 'x')$$);
 
@@ -128,6 +140,19 @@ select pg_temp.check_count('moved class follows the one chosen', $$select 1 from
 select pg_temp.check_count('no two classes share a place', 'select sort_order from classes group by 1 having count(*) > 1', 0);
 select set_current_year('10000000-0000-0000-0000-000000000001');
 select pg_temp.check_count('one current school year', $$select 1 from academic_years where is_current$$, 1);
+select save_periods('[{"start":"09:00","end":"09:40"},{"start":"09:40","end":"10:20"}]');
+select pg_temp.check_refused('admin saves overlapping periods', $$select save_periods('[{"start":"09:00","end":"09:40"},{"start":"09:30","end":"10:20"}]')$$);
+insert into subjects (id, name, code, class_id) values ('40000000-0000-0000-0000-000000000002', 'Maths', 'M', '20000000-0000-0000-0000-000000000002');
+select save_timetable('30000000-0000-0000-0000-000000000001', '[{"day":1,"period":1,"subject":"40000000-0000-0000-0000-000000000001","teacher":"00000000-0000-0000-0000-000000000003","room":"Lab 1"}]');
+select save_timetable('30000000-0000-0000-0000-000000000001', '[{"day":1,"period":1,"subject":"40000000-0000-0000-0000-000000000001","teacher":"00000000-0000-0000-0000-000000000003","room":"Lab 1"}]');
+select pg_temp.check_count('saving twice keeps one lesson', $$select 1 from timetables where section_id = '30000000-0000-0000-0000-000000000001'$$, 1);
+select pg_temp.check_clash('teacher in two places', $$select save_timetable('30000000-0000-0000-0000-000000000002', '[{"day":1,"period":1,"subject":"40000000-0000-0000-0000-000000000002","teacher":"00000000-0000-0000-0000-000000000003","room":null}]')$$);
+select pg_temp.check_clash('room used twice', $$select save_timetable('30000000-0000-0000-0000-000000000002', '[{"day":1,"period":1,"subject":"40000000-0000-0000-0000-000000000002","teacher":"00000000-0000-0000-0000-000000000004","room":"lab 1"}]')$$);
+select save_timetable('30000000-0000-0000-0000-000000000002', '[{"day":1,"period":1,"subject":"40000000-0000-0000-0000-000000000002","teacher":"00000000-0000-0000-0000-000000000004","room":null}]');
+select pg_temp.check_clash('a clerk as teacher', $$select save_timetable('30000000-0000-0000-0000-000000000002', '[{"day":1,"period":1,"subject":"40000000-0000-0000-0000-000000000002","teacher":"00000000-0000-0000-0000-000000000002","room":null}]')$$);
+select pg_temp.check_clash('a subject of another class', $$select save_timetable('30000000-0000-0000-0000-000000000002', '[{"day":1,"period":1,"subject":"40000000-0000-0000-0000-000000000001","teacher":"00000000-0000-0000-0000-000000000004","room":null}]')$$);
+select pg_temp.check_clash('removing a period with lessons', $$select save_periods('[]')$$);
+select pg_temp.check_count('a refused save changes nothing', $$select 1 from timetables where section_id = '30000000-0000-0000-0000-000000000002' and teacher_id = '00000000-0000-0000-0000-000000000004'$$, 1);
 select pg_temp.check_count('admin lists staff, not families', $$select * from staff_accounts() where email like '%@test.local'$$, 5);
 select pg_temp.check_refused('admin probes emails through the API', $$select email_in_use('a@b.c', '00000000-0000-0000-0000-000000000003')$$);
 select pg_temp.check_refused('admin ends sessions through the API', $$select end_sessions('00000000-0000-0000-0000-000000000003')$$);
@@ -167,6 +192,9 @@ select pg_temp.check_refused('clerk deletes a student', $$delete from students w
 select pg_temp.check_count('import finds numbers already used', $$select 1 where student_import_lookup(array['t-1', 'T-9']) -> 'existing' = '["t-1"]'$$, 1);
 select pg_temp.check_refused('clerk adds a class', $$select save_class(null, 'x', null)$$);
 select pg_temp.check_refused('clerk asks for a backup', 'select request_backup()');
+select pg_temp.check_refused('clerk changes the timetable', $$select save_timetable('30000000-0000-0000-0000-000000000001', '[]')$$);
+select pg_temp.check_refused('clerk changes the periods', $$select save_periods('[]')$$);
+select pg_temp.check_count('clerk reads a timetable', $$select * from timetable_week('30000000-0000-0000-0000-000000000001', null) where teacher = 'Teacher One'$$, 1);
 select pg_temp.check_count('clerk cannot see backups', 'select * from backup_runs', 0);
 select pg_temp.check_refused('clerk changes the school year', $$select set_current_year('10000000-0000-0000-0000-000000000001')$$);
 select pg_temp.check_refused('clerk assigns a teacher', 'update sections set class_teacher_id = null');
@@ -198,6 +226,9 @@ select pg_temp.check_allowed('teacher enters marks', $$insert into exam_marks va
 select pg_temp.check_count('teacher cannot see fees', 'select * from fee_invoices', 0);
 select pg_temp.check_count('teacher cannot see admissions', 'select * from admissions', 0);
 select pg_temp.check_refused('teacher edits a student', $$update students set guardian_phone = null$$);
+select pg_temp.check_count('teacher sees names in any timetable', $$select * from timetable_week('30000000-0000-0000-0000-000000000002', null) where teacher = 'Teacher Two'$$, 1);
+select pg_temp.check_refused('teacher changes the timetable', $$select save_timetable('30000000-0000-0000-0000-000000000001', '[]')$$);
+select pg_temp.check_refused('teacher deletes a lesson', 'delete from timetables');
 select pg_temp.check_count('teacher lookup shows own students only', $$select 1 where student_import_lookup(array['T-1', 'T-2']) -> 'existing' = '["t-1"]'$$, 1);
 select pg_temp.check_count('teacher sees parent of own student', $$select * from profiles where role = 'parent'$$, 1);
 select pg_temp.act_as('00000000-0000-0000-0000-000000000004');
@@ -212,6 +243,8 @@ select pg_temp.check_refused('clerk marks attendance', $$insert into attendance 
 \echo Parent and student
 select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
 select pg_temp.check_count('parent sees own child only', 'select * from students', 1);
+select pg_temp.check_count('parent sees own class timetable only', 'select * from timetables', 1);
+select pg_temp.check_count('parent cannot use the staff timetable', $$select * from timetable_week('30000000-0000-0000-0000-000000000001', null)$$, 0);
 select pg_temp.check_count('parent sees child attendance', 'select * from attendance', 1);
 select pg_temp.check_refused('parent changes attendance', $$update attendance set status = 'Present'$$);
 select pg_temp.check_refused('parent marks attendance', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() - 1)$$);
