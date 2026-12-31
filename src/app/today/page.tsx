@@ -4,6 +4,8 @@ import { isSunday } from '@/lib/attendance'
 import { formatDate, today } from '@/lib/dates'
 import { balance } from '@/lib/expenses'
 import { money, sum } from '@/lib/fees'
+import { getHolidays } from '@/lib/holiday-data'
+import { comingHolidays, holidayOn } from '@/lib/holidays'
 import { addDays } from '@/lib/homework'
 import { KIND_LABEL, type LeaveKind } from '@/lib/leave'
 import { createClient } from '@/lib/supabase/server'
@@ -21,7 +23,7 @@ export default async function TodayPage() {
   const now = today(), until = addDays(now, DAYS_AHEAD)
   const supabase = await createClient()
   const number = (table: string) => supabase.from(table).select('id', { count: 'exact', head: true })
-  const [registers, away, pending, uncovered, applications, refunds, settings, taken, spent, month, owed, papers, meetings] = await Promise.all([
+  const [registers, away, pending, uncovered, applications, refunds, settings, taken, spent, month, owed, papers, meetings, holidays] = await Promise.all([
     supabase.rpc('attendance_overview', { day: now }),
     supabase.from('staff_leave').select('id, kind, ends, half_day, staff:profiles!staff_leave_staff_id_fkey(full_name)').eq('status', 'Approved').lte('starts', now).gte('ends', now).order('ends').returns<Away[]>(),
     number('staff_leave').eq('status', 'Pending'),
@@ -35,6 +37,7 @@ export default async function TodayPage() {
     supabase.rpc('fee_totals').single<{ balance: number; overdue: number; students: number }>(),
     supabase.from('exam_papers').select('paper_date, exams!inner(id, name)').gte('paper_date', now).lte('paper_date', until).order('paper_date').returns<{ paper_date: string; exams: { id: string; name: string } }[]>(),
     supabase.from('meetings').select('id, title, held_on').gte('held_on', now).lte('held_on', until).returns<{ id: string; title: string; held_on: string }[]>(),
+    getHolidays(),
   ])
   const error = [registers, away, pending, uncovered, applications, refunds, settings, taken, spent, month, owed, papers, meetings].find((result) => result.error)?.error
   if (error) throw new Error(`Reading the summary failed: ${error.message}`)
@@ -53,7 +56,10 @@ export default async function TodayPage() {
     spent: sum((spent.data as { amount: number; removed: boolean }[]).filter(({ removed }) => !removed).map(({ amount }) => amount)),
   }
   const days = `from=${now}&to=${now}`, monthDays = `from=${now.slice(0, 7)}-01&to=${now}`
-  const coming: Coming[] = [...examsAhead(papers.data!), ...meetings.data!.map(({ id, title, held_on }) => ({ day: held_on, text: title, href: `/meetings/${id}` }))]
+  const holiday = holidayOn(holidays, now)
+  const coming: Coming[] = [
+    ...comingHolidays(holidays, now).filter(({ starts }) => starts <= until).map(({ name, starts, ends }) => ({ day: starts > now ? starts : now, text: `${name}, holiday${starts === ends ? '' : ` until ${formatDate(ends)}`}`, href: '/holidays' })),
+    ...examsAhead(papers.data!), ...meetings.data!.map(({ id, title, held_on }) => ({ day: held_on, text: title, href: `/meetings/${id}` }))]
     .sort((a, b) => a.day.localeCompare(b.day) || a.text.localeCompare(b.text))
 
   return (
@@ -75,7 +81,7 @@ export default async function TodayPage() {
       <div className="grid items-start gap-x-14 gap-y-10 md:grid-cols-2">
         <section aria-labelledby="students">
           <h2 id="students" className="mb-3 text-xl font-bold">Students</h2>
-          {day.share === null ? <p>{isSunday(now) ? 'It is Sunday.' : 'Attendance has not been marked yet.'}</p> : (
+          {day.share === null ? <p>{holiday ? `Holiday: ${holiday.name}.` : isSunday(now) ? 'It is Sunday.' : 'Attendance has not been marked yet.'}</p> : (
             <>
               <p className="text-lg"><strong className="text-3xl">{day.share}%</strong> in school</p>
               <p className="mt-1">{day.absent} absent, {day.late} late, {day.excused} on leave, of {count(day.marked, 'student')} marked</p>
@@ -127,10 +133,10 @@ export default async function TodayPage() {
           {coming.length ? (
             <ul className="divide-y border-y">
               {coming.map(({ day, text, href }) => (
-                <li key={href} className="grid grid-cols-[7rem_1fr] gap-3 py-2"><span className="text-muted-foreground">{dayLabel(day, now)}</span><Link href={href} className={`min-w-0 break-words ${LINK}`}>{text}</Link></li>
+                <li key={`${day} ${text}`} className="grid grid-cols-[7rem_1fr] gap-3 py-2"><span className="text-muted-foreground">{dayLabel(day, now)}</span><Link href={href} className={`min-w-0 break-words ${LINK}`}>{text}</Link></li>
               ))}
             </ul>
-          ) : <p>No exams or parent-teacher meetings.</p>}
+          ) : <p>No holidays, exams or parent-teacher meetings.</p>}
         </section>
       </div>
     </main>

@@ -12,7 +12,7 @@ test('a request is tidied and checked', () => {
   const wrong: [Record<string, string>, RegExp][] = [
     [{ kind: 'Holiday' }, /kind/], [{ starts: '' }, /first day/], [{ starts: '2027-02-30' }, /first day/], [{ ends: 'x' }, /last day/], [{ ends: '2027-01-03' }, /before the first/],
     [{ starts: '2026-11-30' }, /30 days ago/], [{ starts: '2028-01-03' }, /year away/], [{ ends: '2027-08-01' }, /180 days/], [{ ends: '2027-01-05', half: 'on' }, /one day only/],
-    [{ starts: '2027-01-03' }, /Sundays only/], [{ reason: ' ' }, /reason/], [{ reason: 'x'.repeat(501) }, /Shorten/],
+    [{ starts: '2027-01-03' }, /only Sundays/], [{ reason: ' ' }, /reason/], [{ reason: 'x'.repeat(501) }, /Shorten/],
   ]
   for (const [fields, message] of wrong) {
     const result = checkLeave(form(fields), NOW)

@@ -85,7 +85,7 @@ whether or not internet access to the portal is on, as long as the server PC has
 ## Today
 
 - The super admin lands on **Today** after signing in. It shows what waits for a decision, attendance, who is on leave, fees and expenses of
-  the day and the month, and the exams and meetings of the next 14 days. Every figure leads to the screen it comes from.
+  the day and the month, and the holidays, exams and meetings of the next 14 days. Every figure leads to the screen it comes from.
 
 ## Classes
 
@@ -94,6 +94,14 @@ whether or not internet access to the portal is on, as long as the server PC has
 - Type several sections at once, such as `A, B, C`, and copy a subject list from one class to the next.
 - A teacher sees the students of a section when they are its class teacher or teach one of the class's subjects.
 - Something already in use, such as a section with students, cannot be deleted.
+
+### Holidays
+
+- The super admin enters the school's holidays under **Classes**, **Holidays**, each with its first and last day. Sundays need no entry.
+- On a holiday the portal does not ask for attendance, there are no lessons to cover, and days of leave do not count. Tick **Only the
+  students are off, the staff work** when leave should still count.
+- Staff find the list under **Attendance**, **Holidays**. Parents and students see the coming holidays on their first page and in the attendance calendar.
+- A section can still be marked on a holiday, for a school that opens after all.
 
 ### The next school year
 
@@ -186,7 +194,7 @@ whether or not internet access to the portal is on, as long as the server PC has
 - The super admin sees a notice on every screen while requests are waiting. **Staff**, **Leave** shows each request with the days
   already approved this school year and the lessons that would have no teacher, and lists who is away in the next 14 days. A
   decision can be changed later.
-- Sundays are not counted. The portal does not know the school's holidays.
+- Sundays and the school's holidays are not counted.
 
 ## Substitutes
 
