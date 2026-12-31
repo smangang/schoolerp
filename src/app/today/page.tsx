@@ -139,6 +139,7 @@ export default async function TodayPage() {
           ) : <p>No holidays, exams or parent-teacher meetings.</p>}
         </section>
       </div>
+      <p className="mt-12"><Link href="/admin/setup" className={LINK}>Setup checklist</Link></p>
     </main>
   )
 }

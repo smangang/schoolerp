@@ -2,11 +2,13 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { signOut } from '@/app/actions'
 import { Button } from '@/components/ui/button'
+import { getSetup } from '@/lib/setup-data'
 import { getSchoolName, getSession, type AppRole } from '@/lib/session'
 import { BackupWarning } from './backup-warning'
 import { CoverNotice, MyCoverNotice } from './cover-notice'
 import { LeaveNotice } from './leave-notice'
 import { MeetingNotice } from './meeting-notice'
+import { SetupFloat } from './setup-float'
 import { StaffNav } from './staff-nav'
 
 const LINKS: { href: string; label: string; roles: AppRole[] }[] = [
@@ -35,6 +37,7 @@ export async function StaffShell({ roles, notices = true, children }: { roles: A
   const role = session?.role
   if (!role || !roles.includes(role)) redirect('/portal')
   if (session.mustChangePassword) redirect('/portal/password')
+  const setup = role === 'super_admin' ? await getSetup() : null
   return (
     <>
       <header className="bg-primary text-primary-foreground print:hidden">
@@ -50,6 +53,7 @@ export async function StaffShell({ roles, notices = true, children }: { roles: A
       {role === 'super_admin' && <><BackupWarning />{notices && <><LeaveNotice /><CoverNotice /></>}</>}
       {role === 'teacher' && <><MyCoverNotice /><MeetingNotice /></>}
       {children}
+      {setup && !setup.finished_at && <SetupFloat facts={setup} />}
     </>
   )
 }
