@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { PrintButton } from '@/components/print-button'
+import { Totals } from '@/components/totals'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { formatDate, formatDateTime, isDate, today } from '@/lib/dates'
@@ -69,14 +70,5 @@ export default async function CollectionPage({ searchParams }: { searchParams: P
         </>
       )}
     </main>
-  )
-}
-
-function Totals({ title, rows }: { title: string; rows: { name: string; total: number }[] }) {
-  return (
-    <section>
-      <h2 className="mb-1 font-bold">{title}</h2>
-      <dl>{rows.map(({ name, total }) => <div key={name} className="flex justify-between gap-4 border-t py-1.5"><dt className="min-w-0 break-words">{name}</dt><dd>{money(total)}</dd></div>)}</dl>
-    </section>
   )
 }

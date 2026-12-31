@@ -4,7 +4,7 @@ A school portal that runs on a Windows PC in the school, works without internet,
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
 staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, teachers' remarks, staff leave, substitute teachers, parent-teacher meetings, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
-receipts, ID cards and certificates).
+receipts, expenses, ID cards and certificates).
 From phase 5: daily backups with a locked copy in the cloud, online fee payment, and WhatsApp messages about absence and overdue fees.
 
 ## Set up on Windows
@@ -261,6 +261,16 @@ whether or not internet access to the portal is on, as long as the server PC has
   dashboard, so that the portal knows.
 - Razorpay receives the amount, the school's name and the parent's mobile number, but nothing about the student. Its charges are
   taken from what it pays out to the school, so the amount in the bank is lower than the receipts.
+
+### Expenses
+
+- **Fees**, **Expenses** keeps what the school spends: the amount, the day, who was paid, what for, how, and up to 5 photos or PDFs of the bill.
+  The school can add its own kinds of expense next to the usual ones.
+- The accountant and the super admin add expenses. The accountant can correct an own entry on the day it was made. After that only the super
+  admin can.
+- Expense numbers have no gaps and nothing is deleted. The super admin can remove an expense with a reason. It then no longer counts but stays on record.
+- **Fees against expenses** shows both for each month of a school year, or of the last 12 months. It counts only what is in the portal, so other income, such as
+  a donation, is missing. Enter Razorpay's charges as an expense.
 
 ## ID cards and certificates
 
