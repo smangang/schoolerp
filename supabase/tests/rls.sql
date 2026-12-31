@@ -93,6 +93,7 @@ select pg_temp.check_count('visitor reads website details', 'select * from site_
 select pg_temp.check_refused('visitor adds a class', $$select save_class(null, 'x', null)$$);
 select pg_temp.check_refused('visitor looks up students', $$select student_import_lookup(array['T-1'])$$);
 select pg_temp.check_refused('visitor asks for the latest number', 'select latest_admission_no()');
+select pg_temp.check_refused('visitor reads attendance', 'select * from attendance_overview(current_date)');
 select pg_temp.check_refused('visitor lists staff', 'select * from staff_accounts()');
 select pg_temp.check_refused('visitor makes a super admin', $$select create_first_super_admin('00000000-0000-0000-0000-000000000006', 'x')$$);
 
@@ -158,8 +159,18 @@ select pg_temp.check_refused('clerk edits website details', 'update system_setti
 select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
 select pg_temp.check_count('teacher sees own class only', $$select * from students where admission_no like 'T-%'$$, 1);
 select pg_temp.check_refused('teacher keeps a temporary password', $$update profiles set must_change_password = false where id = '00000000-0000-0000-0000-000000000003'$$);
-select pg_temp.check_allowed('teacher marks attendance', $$insert into attendance (student_id, class_id, status) values ('50000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Absent')$$);
-select pg_temp.check_refused('teacher marks another class', $$insert into attendance (student_id, class_id) values ('50000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000002')$$);
+select pg_temp.check_count('teacher marks attendance', $$select 1 where save_attendance('30000000-0000-0000-0000-000000000001', app.school_today(), '{"50000000-0000-0000-0000-000000000001": "Absent"}') = 1$$, 1);
+select pg_temp.check_count('mark records section and teacher', $$select 1 from attendance where status = 'Absent' and section_id = '30000000-0000-0000-0000-000000000001' and marked_by = '00000000-0000-0000-0000-000000000003'$$, 1);
+select pg_temp.check_count('teacher corrects a mark', $$select 1 where save_attendance('30000000-0000-0000-0000-000000000001', app.school_today(), '{"50000000-0000-0000-0000-000000000001": "Late"}') = 1$$, 1);
+select pg_temp.check_count('correction kept, still one row', $$select 1 from attendance where status = 'Late'$$, 1);
+select pg_temp.check_count('teacher cannot slip in another section''s student', $$select 1 where save_attendance('30000000-0000-0000-0000-000000000002', app.school_today(), '{"50000000-0000-0000-0000-000000000002": "Absent"}') = 0$$, 1);
+select pg_temp.check_refused('teacher marks another class', $$insert into attendance (student_id) values ('50000000-0000-0000-0000-000000000002')$$);
+select pg_temp.check_refused('teacher marks tomorrow', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() + 1)$$);
+select pg_temp.check_refused('teacher marks an old day', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() - 8)$$);
+select pg_temp.check_refused('teacher marks in someone else''s name', $$insert into attendance (student_id, date, marked_by) values ('50000000-0000-0000-0000-000000000001', app.school_today() - 1, '00000000-0000-0000-0000-000000000004')$$);
+select pg_temp.check_refused('teacher moves a mark to another day', 'update attendance set date = date - 1');
+select pg_temp.check_refused('teacher deletes a mark', 'delete from attendance');
+select pg_temp.check_count('teacher overview shows own sections', $$select * from attendance_overview(app.school_today()) where class_name in ('T1', 'T2')$$, 1);
 select pg_temp.check_allowed('teacher enters marks', $$insert into exam_marks values ('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 40, 50)$$);
 select pg_temp.check_count('teacher cannot see fees', 'select * from fee_invoices', 0);
 select pg_temp.check_count('teacher cannot see admissions', 'select * from admissions', 0);
@@ -169,11 +180,18 @@ select pg_temp.check_count('teacher sees parent of own student', $$select * from
 select pg_temp.act_as('00000000-0000-0000-0000-000000000004');
 select pg_temp.check_count('other teacher does not', $$select * from profiles where role = 'parent'$$, 0);
 select pg_temp.check_refused('other teacher changes marks', 'update exam_marks set marks_obtained = 0');
+select pg_temp.check_refused('other teacher changes attendance', $$update attendance set status = 'Present'$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
+select pg_temp.check_count('clerk reads attendance', $$select * from attendance_overview(app.school_today()) where class_name = 'T1' and late = 1$$, 1);
+select pg_temp.check_refused('clerk changes attendance', $$update attendance set status = 'Present'$$);
+select pg_temp.check_refused('clerk marks attendance', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() - 1)$$);
 
 \echo Parent and student
 select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
 select pg_temp.check_count('parent sees own child only', 'select * from students', 1);
 select pg_temp.check_count('parent sees child attendance', 'select * from attendance', 1);
+select pg_temp.check_refused('parent changes attendance', $$update attendance set status = 'Present'$$);
+select pg_temp.check_refused('parent marks attendance', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() - 1)$$);
 select pg_temp.check_count('parent sees invoice', 'select * from fee_invoices', 1);
 select pg_temp.check_count('parent sees receipt', 'select * from transactions', 1);
 select pg_temp.check_count('marks hidden before publishing', 'select * from exam_marks', 0);
@@ -181,6 +199,8 @@ select pg_temp.check_refused('parent marks invoice paid', $$update fee_invoices 
 select pg_temp.check_refused('parent records a payment', $$insert into transactions (invoice_id, amount_paid, payment_mode) values ('80000000-0000-0000-0000-000000000001', 1, 'Cash')$$);
 select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
 select pg_temp.check_allowed('admin publishes results', 'update exams set results_published = true');
+select pg_temp.check_allowed('admin marks an old day', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() - 60)$$);
+select pg_temp.check_refused('admin marks tomorrow', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() + 1)$$);
 select pg_temp.act_as('00000000-0000-0000-0000-000000000006');
 select pg_temp.check_count('student sees published marks', 'select * from exam_marks', 1);
 select pg_temp.check_count('student sees only own profile', 'select * from profiles', 1);

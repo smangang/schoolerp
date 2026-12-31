@@ -12,11 +12,12 @@ import { deleteStudent, savePhoto, updateStudent } from '../actions'
 import { StudentFields } from '../student-fields'
 import type { StudentRecord } from './page'
 
-export function EditStudent({ student, classes, latestBirthDate, canDelete }: {
+export function EditStudent({ student, classes, latestBirthDate, canDelete, children }: {
   student: StudentRecord
   classes: ClassOption[]
   latestBirthDate: string
   canDelete: boolean
+  children: React.ReactNode
 }) {
   const { message, pending, run } = useAction()
   return (
@@ -45,6 +46,7 @@ export function EditStudent({ student, classes, latestBirthDate, canDelete }: {
       <aside className="order-first space-y-4 md:order-none">
         <PhotoForm student={student} />
         {student.admission_id && <p><Link href={`/admin/admissions/${student.admission_id}`} className="text-primary underline underline-offset-4">Open the application</Link></p>}
+        {children}
       </aside>
     </div>
   )

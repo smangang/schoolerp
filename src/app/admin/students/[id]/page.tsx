@@ -7,6 +7,7 @@ import { today } from '@/lib/dates'
 import { getSession } from '@/lib/session'
 import type { StudentInput, StudentStatus } from '@/lib/students'
 import { createClient } from '@/lib/supabase/server'
+import { AttendanceSummary } from './attendance-summary'
 import { EditStudent } from './edit-student'
 
 export const metadata: Metadata = { title: 'Student' }
@@ -28,7 +29,9 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
     <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6">
       <Link href="/admin/students" className="text-primary underline underline-offset-4">All students</Link>
       <h1 className="mt-3 mb-6 text-3xl font-bold break-words">{data.full_name}</h1>
-      <EditStudent student={data} classes={classes} latestBirthDate={today()} canDelete={session?.role === 'super_admin'} />
+      <EditStudent student={data} classes={classes} latestBirthDate={today()} canDelete={session?.role === 'super_admin'}>
+        <AttendanceSummary studentId={id} />
+      </EditStudent>
     </main>
   )
 }

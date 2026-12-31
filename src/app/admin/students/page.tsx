@@ -65,6 +65,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         <Input name="q" type="search" defaultValue={search} aria-label="Search by name, admission number or phone" placeholder="Name, admission number or phone" maxLength={100} />
         <Select name="place" aria-label="Class" defaultValue={place}>
           <option value="">All classes</option>
+          <option value="|none">No section yet</option>
           {classes.map((option) => (
             <optgroup key={option.id} label={option.name}>
               <option value={option.id}>All of {option.name}</option>

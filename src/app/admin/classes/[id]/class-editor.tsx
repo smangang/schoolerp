@@ -68,7 +68,7 @@ function Sections({ classId, sections, teachers }: { classId: string; sections: 
   return (
     <section aria-labelledby="sections">
       <h2 id="sections" className="text-xl font-bold">Sections</h2>
-      <p className="mb-4 text-muted-foreground">The class teacher sees every student in the section and marks attendance.</p>
+      <p className="mb-4 text-muted-foreground">The class teacher sees every student in the section and marks attendance. Teachers of the class’s subjects can also mark it.</p>
       {sections.length > 0 && (
         <>
           <Heads columns={SECTION_COLUMNS} names={['Section', 'Class teacher', 'Seats']} />

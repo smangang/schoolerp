@@ -2,9 +2,8 @@
 
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
-Built so far: phase 1 (server stack, database, sign-in, internet gateway) phase 2 (public website and
-admissions), and staff accounts, class setup and student records
-from phase 3.
+Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
+staff accounts, class setup, student records and attendance from phase 3.
 
 ## Set up on Windows
 
@@ -60,6 +59,16 @@ After changing the code, run `start-school-server.bat` again. It rebuilds the po
 - **Import from Excel** reads a CSV file, shows what it understood and adds everyone or nobody. Students whose admission
   number is already in the portal are left as they are, so a longer version of the same list can be imported later.
 - Set an application to **Approved** and choose **Add as a student** to carry its details and photo over.
+
+## Attendance
+
+- Teachers sign in on a phone and land on **Attendance**. Everyone starts as present, so they tap only who is absent, late or
+  on leave, then save. Class teachers and teachers of the class's subjects can mark a section.
+- Teachers can correct the last 7 days. The super admin can correct any day, or clear a register taken by mistake.
+- The office sees which sections are not marked yet and who is absent, with the parent's phone number. The portal does not
+  message parents yet.
+- **Month register** shows a whole month for a section and prints on A4. A day nobody marked, such as a holiday, does not
+  count. Late counts as attended and leave does not.
 
 ## Website and admissions
 

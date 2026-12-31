@@ -14,6 +14,7 @@ export default async function PortalPage() {
   if (!session) redirect('/login')
   if (session.role && session.mustChangePassword) redirect('/portal/password')
   if (session.role === 'super_admin' || session.role === 'accountant') redirect('/admin/admissions')
+  if (session.role === 'teacher') redirect('/attendance')
   return (
     <EntryShell school={await getSchoolName()} title={`Signed in as ${session.name}`}>
       <p className="mb-6">
