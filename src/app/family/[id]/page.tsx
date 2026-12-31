@@ -5,6 +5,8 @@ import { attended, ATTENDANCE_LABEL, type AttendanceStatus } from '@/lib/attenda
 import { formatDate, today } from '@/lib/dates'
 import { clock, outcome, paperName, percent } from '@/lib/exams'
 import { money, sum } from '@/lib/fees'
+import { getHolidays } from '@/lib/holiday-data'
+import { comingHolidays, holidayDays, holidayOn } from '@/lib/holidays'
 import { dueLabel } from '@/lib/homework'
 import { getSession } from '@/lib/session'
 import { STUDENT_STATUS_LABEL } from '@/lib/students'
@@ -34,13 +36,15 @@ export default async function ChildPage({ params }: { params: Promise<{ id: stri
   const here = child.status === 'Active'
   // Fees are between the school and the parents.
   const parent = (await getSession())?.role === 'parent'
-  const [year, bills, exams, homework, quizzes, remarks, meetings] = await Promise.all([
-    getYearAttendance(child.id), parent ? getUnpaid(child.id) : [], getChildExams(child.id), here ? getChildHomework(child, { size: SHOWN }) : null, here ? getChildQuizzes(child) : null, getRemarks(child.id), parent ? getMeetings(child.id) : [],
+  const [year, bills, exams, homework, quizzes, remarks, meetings, holidays] = await Promise.all([
+    getYearAttendance(child.id), parent ? getUnpaid(child.id) : [], getChildExams(child.id), here ? getChildHomework(child, { size: SHOWN }) : null, here ? getChildQuizzes(child) : null, getRemarks(child.id), parent ? getMeetings(child.id) : [], getHolidays(),
   ])
   const latest = exams[0]
   const result = latest && (await getChildResult(latest.id, child.id))
   const now = today()
   const mark = year.days.find(({ date }) => date === now)?.status
+  const holiday = holidayOn(holidays, now)
+  const soon = here ? comingHolidays(holidays, now).slice(0, 2) : []
   const total = attended(year.days.map(({ status }) => status))
   const away = year.days.find(({ status, date }) => status !== 'Present' && date !== now)
   const overdue = sum(bills.filter(({ due_date }) => due_date < now).map(({ balance }) => balance))
@@ -58,7 +62,7 @@ export default async function ChildPage({ params }: { params: Promise<{ id: stri
           <div className="min-w-0">
             <h1 className="text-2xl leading-tight font-bold break-words sm:text-3xl">{child.full_name}</h1>
             <p className="text-lg">{className(child)}</p>
-            <p className="mt-2 text-lg font-bold">{here ? (mark ? TODAY[mark] : 'Not marked yet today') : STUDENT_STATUS_LABEL[child.status]}</p>
+            <p className="mt-2 text-lg font-bold">{here ? (mark ? TODAY[mark] : holiday ? `Holiday today: ${holiday.name}` : 'Not marked yet today') : STUDENT_STATUS_LABEL[child.status]}</p>
           </div>
         </div>
       </div>
@@ -94,6 +98,11 @@ export default async function ChildPage({ params }: { params: Promise<{ id: stri
           <p>{total.days ? `${total.percent}%, ${total.came} of ${total.days} days` : 'Not marked yet'}</p>
           {away && <p className="text-muted-foreground">{ATTENDANCE_LABEL[away.status].label} on {formatDate(away.date)}</p>}
         </Part>
+        {soon.length > 0 && (
+          <Part title="Holidays" href={`${base}/holidays`} more="See all holidays">
+            <ul className="mt-1">{soon.map((row) => <li key={row.id} className="flex flex-wrap justify-between gap-x-6 py-1"><span className="min-w-0 break-words">{row.name}</span><span className="text-muted-foreground">{holidayDays(row)}</span></li>)}</ul>
+          </Part>
+        )}
         {parent && <Part title="Fees" href={`${base}/fees`} more={bills.length ? 'See what is due' : 'See receipts'}>
           <p>{bills.length ? `${money(sum(bills.map(({ balance }) => balance)))} to pay` : 'Nothing to pay'}{overdue > 0 && <span className="font-semibold text-destructive">, {money(overdue)} overdue</span>}</p>
         </Part>}

@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ATTENDANCE_LABEL, attended, daysOf, isSunday, pickMonth, shiftMonth, type AttendanceStatus } from '@/lib/attendance'
 import { today } from '@/lib/dates'
+import { getHolidays } from '@/lib/holiday-data'
+import { holidayOn } from '@/lib/holidays'
 import { createClient } from '@/lib/supabase/server'
 import { cn } from '@/lib/utils'
 import { getSection } from '../../section'
@@ -27,6 +29,8 @@ export default async function MonthPage({ params, searchParams }: {
   const month = pickMonth((await searchParams).month)
   const name = await getSection(section)
   if (!name) notFound()
+  const holidays = await getHolidays()
+  const free = (day: string) => isSunday(day) || Boolean(holidayOn(holidays, day))
   const { data, error } = await (await createClient()).rpc('attendance_month', { target_section: section, first_day: `${month}-01` })
   if (error) throw new Error(`Reading a month of attendance failed: ${error.message}`)
   const rows = data as Row[]
@@ -55,7 +59,7 @@ export default async function MonthPage({ params, searchParams }: {
             <thead>
               <tr className="border-b">
                 <th scope="col" className="sticky left-0 min-w-36 bg-card px-3 py-2 text-left">Student</th>
-                {days.map((day, i) => <th key={day} scope="col" className={cn('min-w-7 py-2', isSunday(day) && 'bg-muted text-muted-foreground')}>{i + 1}</th>)}
+                {days.map((day, i) => <th key={day} scope="col" title={holidayOn(holidays, day)?.name} className={cn('min-w-7 py-2', free(day) && 'bg-muted text-muted-foreground')}>{i + 1}</th>)}
                 <th scope="col" className="px-2 py-2">Attended</th>
                 <th scope="col" className="px-2 py-2">%</th>
               </tr>
@@ -68,7 +72,7 @@ export default async function MonthPage({ params, searchParams }: {
                     <th scope="row" className="sticky left-0 bg-card px-3 py-1.5 text-left font-semibold print:py-0.5">{row.roll_no && <span className="mr-2 font-normal text-muted-foreground">{row.roll_no}</span>}{row.full_name}</th>
                     {days.map((day, i) => {
                       const status = row.days[i + 1]
-                      return <td key={day} className={cn('border-l', isSunday(day) && 'bg-muted', status && COLOR[status])}>{status && <abbr title={ATTENDANCE_LABEL[status].label} className="no-underline">{ATTENDANCE_LABEL[status].letter}</abbr>}</td>
+                      return <td key={day} className={cn('border-l', free(day) && 'bg-muted', status && COLOR[status])}>{status && <abbr title={ATTENDANCE_LABEL[status].label} className="no-underline">{ATTENDANCE_LABEL[status].letter}</abbr>}</td>
                     })}
                     <td className="border-l px-2 whitespace-nowrap">{total.days ? `${total.came} of ${total.days}` : ''}</td>
                     <td className="border-l px-2">{total.percent}</td>

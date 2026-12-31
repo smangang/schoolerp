@@ -1,6 +1,7 @@
 'use server'
 import { revalidatePath } from 'next/cache'
 import { isUuid } from '@/lib/admission-form'
+import { getHolidays } from '@/lib/holiday-data'
 import { checkLeave } from '@/lib/leave'
 import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
@@ -23,7 +24,7 @@ function explain(error: { code?: string; message: string }, reasons: Record<stri
 export async function requestLeave(id: string, form: FormData): Promise<ActionOutcome> {
   const supabase = await clientFor('teacher', 'accountant')
   if (!supabase || !isUuid(id)) return REFUSED
-  const checked = checkLeave(form)
+  const checked = checkLeave(form, undefined, await getHolidays())
   if ('error' in checked) return checked
   const { kind, starts, ends, half, reason } = checked.value
   const { error } = await supabase.rpc('request_leave', { request: id, leave_kind: kind, first_day: starts, last_day: ends, half, leave_reason: reason })

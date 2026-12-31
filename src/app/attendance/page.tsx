@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { describeCounts, pickDay } from '@/lib/attendance'
 import { formatDate, today } from '@/lib/dates'
+import { getHolidays } from '@/lib/holiday-data'
+import { holidayOn } from '@/lib/holidays'
 import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 import { describeMessage, type MessageState } from '@/lib/whatsapp'
@@ -29,7 +31,8 @@ interface AbsentRow {
 
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ date?: string | string[] }> }) {
   const day = pickDay((await searchParams).date)
-  const [session, supabase] = await Promise.all([getSession(), createClient()])
+  const [session, supabase, holidays] = await Promise.all([getSession(), createClient(), getHolidays()])
+  const holiday = holidayOn(holidays, day)
   const teacher = session?.role === 'teacher'
   const [overview, absent, unplaced, sent, settings] = await Promise.all([
     supabase.rpc('attendance_overview', { day }).returns<Overview[]>(),
@@ -45,6 +48,8 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   // A section with nobody in it has no register to take.
   const sections = all.filter((row) => row.students || taken(row))
   const waiting = sections.filter((row) => !taken(row)).length
+  // A school that opens on a holiday after all marks its sections as usual.
+  const closed = holiday && waiting === sections.length
   const absentRows = absent.data ?? []
   const messages = new Map(sent?.data?.map((row) => [row.student_id, row]))
   const groups = sections
@@ -67,6 +72,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         <div>
           <h1 className="text-3xl font-bold">Attendance</h1>
           <p className="text-muted-foreground">{day === today() ? 'Today, ' : ''}{formatDate(day)}</p>
+          <Link href="/holidays" className="text-primary underline underline-offset-4">Holidays</Link>
         </div>
         <DayForm day={day} />
       </div>
@@ -77,8 +83,8 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       {sections.length ? (
         <div className="grid items-start gap-x-14 gap-y-10 md:grid-cols-[1fr_20rem]">
           <div className="space-y-8">
-            <p role="status" className={waiting ? 'text-lg font-semibold text-wait' : 'text-lg font-semibold text-open'}>
-              {waiting ? (waiting === 1 ? '1 section not marked yet' : `${waiting} sections not marked yet`) : 'Every section is marked'}
+            <p role="status" className={closed ? 'text-lg font-semibold break-words' : waiting ? 'text-lg font-semibold text-wait' : 'text-lg font-semibold text-open'}>
+              {closed ? `Holiday: ${holiday.name}. No attendance is needed.` : waiting ? (waiting === 1 ? '1 section not marked yet' : `${waiting} sections not marked yet`) : 'Every section is marked'}
             </p>
             {lists.map(({ title, rows }) => (
               <section key={title} aria-label={title ?? 'Sections'}>
@@ -91,7 +97,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                         <span>
                           {taken(row)
                             ? describeCounts({ Present: row.present, Absent: row.absent, Late: row.late, Excused: row.excused })
-                            : <span className="text-wait">Not marked</span>}
+                            : <span className={closed ? 'text-muted-foreground' : 'text-wait'}>{closed ? 'Holiday' : 'Not marked'}</span>}
                           {!teacher && <span className="block text-muted-foreground">{row.class_teacher ?? 'No class teacher'}</span>}
                         </span>
                       </Link>

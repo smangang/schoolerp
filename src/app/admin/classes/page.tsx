@@ -34,6 +34,7 @@ export default async function ClassesPage() {
         )}
         <div className="flex flex-wrap gap-3">
           {year.data && <Link href="/admin/classes/next" className={buttonVariants({ variant: 'outline' })}>Next school year</Link>}
+          <Link href="/holidays" className={buttonVariants({ variant: 'outline' })}>Holidays</Link>
           <Link href="/admin/classes/years" className={buttonVariants({ variant: year.data ? 'outline' : 'default' })}>{year.data ? 'School years' : 'Set the school year'}</Link>
         </div>
       </section>

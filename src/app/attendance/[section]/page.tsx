@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { canMark, isSunday, pickDay, TEACHER_DAYS, type AttendanceStatus } from '@/lib/attendance'
 import { formatDate, formatDateTime, today } from '@/lib/dates'
+import { getHolidays } from '@/lib/holiday-data'
+import { holidayOn } from '@/lib/holidays'
 import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 import { DayForm } from '../day-form'
@@ -26,7 +28,8 @@ export default async function RegisterPage({ params, searchParams }: {
   const day = pickDay((await searchParams).date)
   const name = await getSection(section)
   if (!name) notFound()
-  const [session, supabase] = await Promise.all([getSession(), createClient()])
+  const [session, supabase, holidays] = await Promise.all([getSession(), createClient(), getHolidays()])
+  const holiday = holidayOn(holidays, day)
   const [sheet, last] = await Promise.all([
     supabase.rpc('attendance_sheet', { target_section: section, day }),
     supabase.from('attendance').select('marked_at, profiles(full_name)').eq('section_id', section).eq('date', day)
@@ -50,7 +53,7 @@ export default async function RegisterPage({ params, searchParams }: {
       {last.data ? (
         <p className="mb-4 text-muted-foreground">Last saved {formatDateTime(last.data.marked_at)}{last.data.profiles && ` by ${last.data.profiles.full_name}`}</p>
       ) : (
-        <p className="mb-4 font-semibold text-wait">Not marked yet{isSunday(day) && '. This day is a Sunday'}</p>
+        <p className="mb-4 font-semibold text-wait">Not marked yet{holiday ? `. This day is a holiday: ${holiday.name}` : isSunday(day) && '. This day is a Sunday'}</p>
       )}
       {!editable && session?.role === 'teacher' && <p className="mb-4">Teachers can change the last {TEACHER_DAYS} days. Ask the super admin to correct an older one.</p>}
       {rows.length ? (

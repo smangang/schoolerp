@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { formatDate } from '@/lib/dates'
+import { getHolidays } from '@/lib/holiday-data'
 import { addDays } from '@/lib/homework'
 import { describeDays, describeSpan, KIND_LABEL, leaveDays, weekday, workingDates } from '@/lib/leave'
 import { createClient } from '@/lib/supabase/server'
@@ -13,7 +14,7 @@ const SOON = 14
 /** What the super admin sees: requests to decide, who is away, and earlier decisions. */
 export async function StaffLeave({ now, page }: { now: string; page: number }) {
   const supabase = await createClient()
-  const year = await getYear(now)
+  const [year, holidays] = await Promise.all([getYear(now), getHolidays()])
   const [waiting, away, earlier, inYear] = await Promise.all([
     supabase.from('staff_leave').select(LEAVE).eq('status', 'Pending').order('starts').order('id').returns<Leave[]>(),
     supabase.from('staff_leave').select(LEAVE).eq('status', 'Approved').gte('ends', now).lte('starts', addDays(now, SOON)).order('starts').order('id').returns<Leave[]>(),
@@ -29,11 +30,11 @@ export async function StaffLeave({ now, page }: { now: string; page: number }) {
     if (error) throw new Error(`Reading a timetable failed: ${error.message}`)
     return [id, data as NamedLesson[]] as const
   })))
-  const taken = (id: string) => inYear.data!.filter(({ staff_id }) => staff_id === id).reduce((days, row) => days + leaveDays(row, year.start_date, year.end_date), 0)
+  const taken = (id: string) => inYear.data!.filter(({ staff_id }) => staff_id === id).reduce((days, row) => days + leaveDays(row, year.start_date, year.end_date, holidays), 0)
 
   const cover = (row: Leave) => {
     // From today on, one line for each weekday. A week shows every lesson there is.
-    const dates = workingDates(row, now).slice(0, DAYS.length)
+    const dates = workingDates(row, now, row.ends, holidays).slice(0, DAYS.length)
     const lines = dates.map((date) => ({ day: weekday(date), lessons: (lessons.get(row.staff_id) ?? []).filter(({ day }) => day === weekday(date)).sort((a, b) => a.period - b.period) })).filter((line) => line.lessons.length)
     return lines.length > 0 && (
       <div className="mt-2">
@@ -45,7 +46,7 @@ export async function StaffLeave({ now, page }: { now: string; page: number }) {
   const facts = (row: Leave) => (
     <>
       <p className="text-lg font-semibold break-words">{row.staff.full_name}</p>
-      <p>{describeSpan(row)}, {describeDays(leaveDays(row))}. {KIND_LABEL[row.kind]}</p>
+      <p>{describeSpan(row)}, {describeDays(leaveDays(row, undefined, undefined, holidays))}. {KIND_LABEL[row.kind]}</p>
       <p className="break-words whitespace-pre-line text-muted-foreground">{row.reason}</p>
     </>
   )

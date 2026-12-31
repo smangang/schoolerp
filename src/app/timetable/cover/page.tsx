@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { CoverLesson, CoverTeacher } from '@/lib/cover'
 import { formatDate, isDate, today } from '@/lib/dates'
+import { getHolidays } from '@/lib/holiday-data'
+import { holidayOn } from '@/lib/holidays'
 import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 import { DAYS, weekday } from '@/lib/timetable'
@@ -17,7 +19,8 @@ export default async function CoverPage({ searchParams }: { searchParams: Promis
   if ((await getSession())?.role !== 'super_admin') redirect('/timetable')
   const { date } = await searchParams
   const now = today(), day = typeof date === 'string' && isDate(date) ? date : now, past = day < now
-  const [periods, { data, error }] = await Promise.all([getPeriods(), (await createClient()).rpc('cover_day', { day })])
+  const [periods, { data, error }, holidays] = await Promise.all([getPeriods(), (await createClient()).rpc('cover_day', { day }), getHolidays()])
+  const holiday = holidayOn(holidays, day)
   if (error) throw new Error(`Reading the substitutes failed: ${error.message}`)
   const { lessons, teachers } = data as { lessons: CoverLesson[]; teachers: CoverTeacher[] }
   return (
@@ -27,6 +30,7 @@ export default async function CoverPage({ searchParams }: { searchParams: Promis
         <div>
           <h1 className="text-3xl font-bold">Substitutes</h1>
           <p className="text-lg">{DAYS[weekday(day) - 1] ?? 'Sunday'}, {formatDate(day)}{day === now && <span className="print:hidden">, today</span>}</p>
+          {holiday && <p className="font-semibold break-words">Holiday: {holiday.name}</p>}
         </div>
         {/* A plain form, so leaving with unsaved choices brings up the browser's warning. */}
         <form className="flex items-end gap-3 print:hidden">
@@ -39,8 +43,8 @@ export default async function CoverPage({ searchParams }: { searchParams: Promis
       </div>
       {lessons.length
         ? <CoverForm key={day} day={day} lessons={lessons} teachers={teachers} periods={periods} past={past} />
-        : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">{past ? 'Nobody took a lesson for another teacher on this day.' : 'No teacher with lessons on this day has approved leave.'}</p>}
-      {!past && <AwayForm key={`away ${day}`} day={day} teachers={teachers.filter(({ half }) => !half)} />}
+        : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">{holiday && !past ? 'There are no lessons on a holiday.' : past ? 'Nobody took a lesson for another teacher on this day.' : 'No teacher with lessons on this day has approved leave.'}</p>}
+      {!past && !holiday && <AwayForm key={`away ${day}`} day={day} teachers={teachers.filter(({ half }) => !half)} />}
     </main>
   )
 }

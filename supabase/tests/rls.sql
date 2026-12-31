@@ -1002,6 +1002,44 @@ select pg_temp.check_refused('a removed one stays as it is', $$select change_exp
 select pg_temp.check_count('removed ones do not count', $$select 1 from money_by_month(app.school_today(), app.school_today()) where spent = 100$$, 1);
 select pg_temp.check_count('but stay listed', $$select 1 from expense_list(app.school_today(), app.school_today()) l where jsonb_array_length(l) = 2$$, 1);
 
+-- Holidays: everyone with an account reads them, the super admin enters them, and there are no lessons to cover.
+reset role;
+select set_config('request.jwt.claims', '{}', true);
+delete from holidays;
+delete from substitutions; delete from staff_leave;
+insert into periods (period_no, start_time, end_time) values (1, '00:00', '23:59:59') on conflict (period_no) do update set start_time = '00:00', end_time = '23:59:59';
+delete from timetables;
+insert into timetables (class_id, section_id, day_of_week, period_no, subject_id, teacher_id) select sec.class_id, sec.id, extract(isodow from app.school_today()), 1, u.id, '00000000-0000-0000-0000-000000000003' from sections sec join subjects u on u.class_id = sec.class_id where sec.id = '30000000-0000-0000-0000-000000000001' limit 1;
+insert into staff_leave (id, staff_id, kind, starts, ends, reason, status) values ('70000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', 'Casual', app.school_today(), app.school_today(), 'x', 'Approved');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_count('a lesson to cover', $$select 1 where uncovered_lessons() = 1 and jsonb_array_length(cover_day(app.school_today()) -> 'lessons') = 1$$, 1);
+select pg_temp.check_allowed('admin adds a holiday', $$insert into holidays (name, starts, ends) values ('Test', app.school_today(), app.school_today() + 3)$$);
+select pg_temp.check_count('no lesson to cover on a holiday', $$select 1 where uncovered_lessons() = 0 and jsonb_array_length(cover_day(app.school_today()) -> 'lessons') = 0$$, 1);
+do $$ begin
+  begin insert into holidays (name, starts, ends) values ('Again', app.school_today() + 3, app.school_today() + 5); raise exception 'FAIL two holidays on one day'; exception when exclusion_violation then null; end;
+end $$;
+select pg_temp.check_refused('holiday that ends before it starts', $$insert into holidays (name, starts, ends) values ('Bad', '2030-01-02', '2030-01-01')$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
+select pg_temp.check_count('clerk reads holidays', 'select * from holidays', 1);
+select pg_temp.check_refused('clerk adds a holiday', $$insert into holidays (name, starts, ends) values ('X', '2030-01-01', '2030-01-01')$$);
+select pg_temp.check_refused('clerk deletes a holiday', 'delete from holidays');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_count('teacher reads holidays', 'select * from holidays', 1);
+select pg_temp.check_refused('teacher adds a holiday', $$insert into holidays (name, starts, ends) values ('X', '2030-01-01', '2030-01-01')$$);
+select pg_temp.check_refused('teacher deletes a holiday', 'delete from holidays');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
+select pg_temp.check_count('parent reads holidays', 'select * from holidays', 1);
+select pg_temp.check_refused('parent adds a holiday', $$insert into holidays (name, starts, ends) values ('X', '2030-01-01', '2030-01-01')$$);
+select pg_temp.check_refused('parent deletes a holiday', 'delete from holidays');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000006');
+select pg_temp.check_count('student reads holidays', 'select * from holidays', 1);
+select pg_temp.check_refused('student adds a holiday', $$insert into holidays (name, starts, ends) values ('X', '2030-01-01', '2030-01-01')$$);
+select pg_temp.check_refused('student deletes a holiday', 'delete from holidays');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000007');
+select pg_temp.check_count('former admin reads no holidays', 'select * from holidays', 0);
+select pg_temp.act_as(null, 'anon');
+select pg_temp.check_refused('visitor reads holidays', 'select * from holidays');
+
 select pg_temp.act_as('00000000-0000-0000-0000-000000000007');
 select pg_temp.check_count('former admin sees no settings', 'select id from system_settings', 0);
 select pg_temp.check_count('former admin sees no students', 'select * from students', 0);
