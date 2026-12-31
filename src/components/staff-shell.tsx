@@ -10,6 +10,7 @@ import { MeetingNotice } from './meeting-notice'
 import { StaffNav } from './staff-nav'
 
 const LINKS: { href: string; label: string; roles: AppRole[] }[] = [
+  { href: '/today', label: 'Today', roles: ['super_admin'] },
   { href: '/admin/admissions', label: 'Admissions', roles: ['super_admin', 'accountant'] },
   { href: '/admin/students', label: 'Students', roles: ['super_admin', 'accountant'] },
   { href: '/fees', label: 'Fees', roles: ['super_admin', 'accountant'] },
@@ -29,7 +30,7 @@ const LINKS: { href: string; label: string; roles: AppRole[] }[] = [
 ]
 
 /** The bar at the top of every staff screen. Sends away anyone whose role is not listed. */
-export async function StaffShell({ roles, children }: { roles: AppRole[]; children: React.ReactNode }) {
+export async function StaffShell({ roles, notices = true, children }: { roles: AppRole[]; notices?: boolean; children: React.ReactNode }) {
   const session = await getSession()
   const role = session?.role
   if (!role || !roles.includes(role)) redirect('/portal')
@@ -46,7 +47,7 @@ export async function StaffShell({ roles, children }: { roles: AppRole[]; childr
         </div>
         <StaffNav links={LINKS.filter((link) => link.roles.includes(role)).map(({ href, label }) => ({ href, label }))} />
       </header>
-      {role === 'super_admin' && <><BackupWarning /><LeaveNotice /><CoverNotice /></>}
+      {role === 'super_admin' && <><BackupWarning />{notices && <><LeaveNotice /><CoverNotice /></>}</>}
       {role === 'teacher' && <><MyCoverNotice /><MeetingNotice /></>}
       {children}
     </>
