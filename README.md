@@ -3,8 +3,8 @@
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
-staff accounts, class setup, student records, attendance and the timetable from phase 3, and phase 4 (fees with printed receipts,
-ID cards and certificates).
+staff accounts, class setup, student records, attendance, the timetable and exams from phase 3, and phase 4 (fees with printed
+receipts, ID cards and certificates).
 Daily backups are here early, from phase 5.
 
 ## Set up on Windows
@@ -97,6 +97,20 @@ folder. The old `.env` is not needed for this. Only a saved Cloudflare tunnel to
   hand over all its lessons in one step.
 - Teachers see their own week, starting with today on a phone. Any timetable prints on one A4 page.
 - A teacher in the timetable of a section can also mark its attendance.
+
+## Exams and report cards
+
+- The super admin adds an exam under **Exams**, which gives every subject of the chosen classes a paper. **Set papers and dates**
+  changes the maximum marks, the day and the time of each. **Pass mark and grades** holds the exam's own grades, so changing
+  them for a later exam leaves old report cards as they were.
+- The office prints admit cards for a section, two to an A4 page, once the papers have dates.
+- Teachers find their subjects on the first page of **Exams** and enter marks on a phone or a computer. **Absent** counts as zero
+  and as not passed. **Exempt** is for a student who does not take the subject, and leaves it out of the total.
+- Totals, percentages, grades and ranks are worked out by the portal. A student passes by reaching the pass mark in every subject.
+  Only those who passed are ranked, among the whole class, and equal percentages share a rank.
+- **Publish results** locks all marks, for the super admin too, and lets report cards be printed for a section or one student.
+  **Open marks again** undoes it to correct a mistake.
+- Each report card covers one exam, with the attendance of the school year up to the day it was published.
 
 ## Fees
 

@@ -1,8 +1,8 @@
 import type { StaffRole } from '@/lib/staff-roles'
 
 export const ROLES: Record<StaffRole, { label: string; hint: string }> = {
-  teacher: { label: 'Teacher', hint: 'Marks attendance for their own classes. Homework and exam marks are being built.' },
-  accountant: { label: 'Accountant', hint: 'Admissions, students, fees and certificates.' },
+  teacher: { label: 'Teacher', hint: 'Attendance for their own classes and exam marks for their subjects.' },
+  accountant: { label: 'Accountant', hint: 'Admissions, students, fees, certificates and report cards.' },
   super_admin: { label: 'Super admin', hint: 'Everything, including staff accounts and internet access.' },
 }
 

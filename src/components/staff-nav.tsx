@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 export function StaffNav({ links }: { links: { href: string; label: string }[] }) {
   const path = usePathname()
   return (
-    <nav aria-label="Portal" className="mx-auto flex max-w-5xl flex-wrap gap-x-6 px-4 sm:px-6">
+    <nav aria-label="Portal" className="mx-auto flex max-w-5xl flex-wrap gap-x-5 px-4 sm:px-6">
       {[...links, { href: '/', label: 'View website' }].map(({ href, label }) => {
         const current = href !== '/' && (path === href || path.startsWith(`${href}/`))
         return (

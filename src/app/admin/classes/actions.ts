@@ -108,7 +108,7 @@ export async function deleteSection(id: string): Promise<ActionOutcome> {
   const supabase = await adminClient()
   if (!supabase || !isUuid(id)) return REFUSED
   const { data, error } = await supabase.from('sections').delete().eq('id', id).select('section_name')
-  if (error || !data.length) return explain(error, { 23503: 'This section has students, so it cannot be deleted. Move them first.' })
+  if (error || !data.length) return explain(error, { 23503: 'This section has students, attendance or marks, so it cannot be deleted. Move its students first.' })
   return finish(`Section ${data[0].section_name} deleted`)
 }
 
@@ -144,7 +144,7 @@ export async function deleteSubject(id: string): Promise<ActionOutcome> {
   const supabase = await adminClient()
   if (!supabase || !isUuid(id)) return REFUSED
   const { data, error } = await supabase.from('subjects').delete().eq('id', id).select('name')
-  if (error || !data.length) return explain(error, { 23503: 'This subject is used in the timetable, homework or marks, so it cannot be deleted.' })
+  if (error || !data.length) return explain(error, { 23503: 'This subject is used in the timetable, an exam or homework, so it cannot be deleted.' })
   return finish(`${data[0].name} deleted`)
 }
 

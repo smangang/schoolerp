@@ -89,6 +89,7 @@ insert into students (id, profile_id, full_name, admission_no, class_id, section
   ('50000000-0000-0000-0000-000000000002', null, 'Other child', 'T-2', '20000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000002');
 insert into student_parents values ('00000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000001', 'Mother', true);
 insert into exams (id, academic_year_id, name, term) values ('60000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Unit test', '1');
+insert into exam_papers (exam_id, subject_id, max_marks) values ('60000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 50);
 insert into fee_structures (id, academic_year_id, class_id, fee_head, amount, frequency, due_day) values
   ('70000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Tuition', 500, 'Monthly', 10);
 insert into fee_invoices (id, student_id, fee_structure_id, title, frequency, month_year, amount_due, due_date) values
@@ -267,7 +268,14 @@ select pg_temp.check_refused('teacher marks in someone else''s name', $$insert i
 select pg_temp.check_refused('teacher moves a mark to another day', 'update attendance set date = date - 1');
 select pg_temp.check_refused('teacher deletes a mark', 'delete from attendance');
 select pg_temp.check_count('teacher overview shows own sections', $$select * from attendance_overview(app.school_today()) where class_name in ('T1', 'T2')$$, 1);
-select pg_temp.check_allowed('teacher enters marks', $$insert into exam_marks values ('60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 40, 50)$$);
+select pg_temp.check_count('teacher saves marks', $$select 1 where save_marks('60000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '{"50000000-0000-0000-0000-000000000001":{"status":"Marked","marks":40}}') > 0$$, 1);
+select pg_temp.check_count('the mark is kept', $$select 1 from exam_marks where marks_obtained = 40 and max_marks = 50 and section_id = '30000000-0000-0000-0000-000000000001' and entered_by = auth.uid()$$, 1);
+select pg_temp.check_refused('marks above the maximum', $$select save_marks('60000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '{"50000000-0000-0000-0000-000000000001":{"status":"Marked","marks":51}}')$$);
+select pg_temp.check_count('teacher sees results of own section', $$select 1 where exam_results('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001') -> 'students' -> 0 ->> 'rank' = '1'$$, 1);
+select pg_temp.check_count('teacher sees no other section', $$select 1 where exam_results('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000002') is not null$$, 0);
+select pg_temp.check_refused('teacher publishes results', 'update exams set results_published = true');
+select pg_temp.check_refused('teacher changes a paper', 'update exam_papers set max_marks = 100');
+select pg_temp.check_refused('teacher makes an exam', $$insert into exams (academic_year_id, name, term) values ('10000000-0000-0000-0000-000000000001', 'x', 'x')$$);
 select pg_temp.check_count('teacher cannot see fees', 'select * from fee_invoices', 0);
 select pg_temp.check_count('teacher cannot see certificates', 'select * from certificates', 0);
 select pg_temp.check_refused('teacher makes a certificate', $$select issue_certificate('b0000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000001', 'Bonafide', '{"name":"Child"}')$$);
@@ -283,9 +291,14 @@ select pg_temp.check_count('teacher sees parent of own student', $$select * from
 select pg_temp.act_as('00000000-0000-0000-0000-000000000004');
 select pg_temp.check_count('other teacher does not', $$select * from profiles where role = 'parent'$$, 0);
 select pg_temp.check_refused('other teacher changes marks', 'update exam_marks set marks_obtained = 0');
+select pg_temp.check_refused('other teacher clears marks', 'delete from exam_marks');
+select pg_temp.check_count('other teacher gets an empty sheet', $$select * from marks_sheet('60000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001')$$, 0);
+select pg_temp.check_count('other teacher sees no results', $$select 1 where exam_results('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001') is not null$$, 0);
+select pg_temp.check_count('other teacher sees no progress', $$select * from jsonb_array_elements(exam_progress('60000000-0000-0000-0000-000000000001'))$$, 0);
 select pg_temp.check_refused('other teacher changes attendance', $$update attendance set status = 'Present'$$);
 select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
 select pg_temp.check_count('clerk reads attendance', $$select * from attendance_overview(app.school_today()) where class_name = 'T1' and late = 1$$, 1);
+select pg_temp.check_count('clerk sees no marks before publishing', $$select 1 from exam_marks union all select 1 where exam_results('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001') is not null$$, 0);
 select pg_temp.check_refused('clerk changes attendance', $$update attendance set status = 'Present'$$);
 select pg_temp.check_refused('clerk marks attendance', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() - 1)$$);
 
@@ -300,6 +313,7 @@ select pg_temp.check_refused('parent marks attendance', $$insert into attendance
 select pg_temp.check_count('parent sees invoice', 'select * from fee_invoices', 2);
 select pg_temp.check_count('parent sees receipt', 'select * from receipts r join transactions t on t.receipt_id = r.id', 1);
 select pg_temp.check_count('marks hidden before publishing', 'select * from exam_marks', 0);
+select pg_temp.check_count('parent cannot use the results screen', $$select 1 where exam_results('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001') is not null or exam_progress('60000000-0000-0000-0000-000000000001') <> '[]'$$, 0);
 select pg_temp.check_refused('parent marks invoice paid', $$update fee_invoices set amount_paid = amount_due$$);
 select pg_temp.check_refused('parent records a payment', $$select collect_fees('a0000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000001', '[{"bill":"80000000-0000-0000-0000-000000000001","amount":5}]', 'Cash', null)$$);
 select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
@@ -325,13 +339,30 @@ insert into student_fees values ('50000000-0000-0000-0000-000000000001', '700000
 select pg_temp.check_count('a student''s own amount is used', $$select 1 from preview_bills('2027-02-01', '50000000-0000-0000-0000-000000000001') where title = 'Bus' and total = 250$$, 1);
 select pg_temp.check_count('zero means no bill', $$select 1 from preview_bills('2027-02-01', null) where title = 'Tuition'$$, 0);
 select pg_temp.check_count('receipts and bills agree', $$select 1 from fee_invoices i where amount_paid <> coalesce((select sum(t.amount_paid) from transactions t join receipts r on r.id = t.receipt_id where t.invoice_id = i.id and r.cancelled_at is null), 0)$$, 0);
+-- Three more in the class: one better, one equal to the first child and one who fails.
+insert into students (id, full_name, admission_no, class_id, section_id) select ('50000000-0000-0000-0000-00000000001' || n)::uuid, 'S' || n, 'T-1' || n, '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001' from generate_series(1, 4) n;
+select pg_temp.check_count('admin saves marks', $$select 1 where save_marks('60000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '{"50000000-0000-0000-0000-000000000011":{"status":"Marked","marks":45.5},"50000000-0000-0000-0000-000000000012":{"status":"Marked","marks":40},"50000000-0000-0000-0000-000000000013":{"status":"Marked","marks":16},"50000000-0000-0000-0000-000000000014":{"status":"Absent"}}') = 4$$, 1);
+select pg_temp.check_count('ranks are shared and only for those who passed', $$select 1 where (select jsonb_object_agg(s ->> 'admission_no', s -> 'rank') from jsonb_array_elements(exam_results('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001') -> 'students') s) = '{"T-1":2,"T-11":1,"T-12":2,"T-13":null,"T-14":null}'$$, 1);
+select pg_temp.check_refused('a maximum below a mark', 'update exam_papers set max_marks = 45');
+select pg_temp.check_allowed('a new maximum', 'update exam_papers set max_marks = 60');
+select pg_temp.check_count('reaches the marks', 'select * from exam_marks where max_marks <> 60', 0);
+select pg_temp.check_clash('removing a paper with marks', $$select save_papers('60000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '[]')$$);
+select pg_temp.check_count('clearing a mark', $$select 1 where save_marks('60000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '{"50000000-0000-0000-0000-000000000014":null}') = 1$$, 1);
+select pg_temp.check_count('leaves it missing', $$select 1 where exam_progress('60000000-0000-0000-0000-000000000001') -> 0 -> 'papers' -> 0 ->> 'missing' = '1'$$, 1);
 select pg_temp.check_allowed('admin publishes results', 'update exams set results_published = true');
+select pg_temp.check_refused('admin edits published marks', 'update exam_marks set marks_obtained = 1');
+select pg_temp.check_refused('admin edits a published paper', 'update exam_papers set max_marks = 70');
+select pg_temp.check_clash('admin saves published marks', $$select save_marks('60000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '{}')$$);
+update students set class_id = '20000000-0000-0000-0000-000000000002', section_id = '30000000-0000-0000-0000-000000000002' where id = '50000000-0000-0000-0000-000000000012';
+select pg_temp.check_count('results keep a student who moved up', $$select 1 from jsonb_array_elements(exam_results('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001') -> 'students') s where s ->> 'admission_no' = 'T-12'$$, 1);
 select pg_temp.check_allowed('admin marks an old day', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() - 60)$$);
 select pg_temp.check_refused('admin marks tomorrow', $$insert into attendance (student_id, date) values ('50000000-0000-0000-0000-000000000001', app.school_today() + 1)$$);
 select pg_temp.act_as('00000000-0000-0000-0000-000000000006');
 select pg_temp.check_count('student sees published marks', 'select * from exam_marks', 1);
 select pg_temp.check_count('student sees only own profile', 'select * from profiles', 1);
 select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_clash('teacher saves published marks', $$select save_marks('60000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '{}')$$);
+select pg_temp.check_refused('teacher clears published marks', 'delete from exam_marks');
 select pg_temp.check_refused('teacher edits published marks', 'update exam_marks set marks_obtained = 50');
 
 \echo Deactivated account

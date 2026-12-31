@@ -28,6 +28,17 @@ export async function readImage(bucket: 'students' | 'school-assets', file: stri
   return { data: Buffer.from(await data.arrayBuffer()), format }
 }
 
+const PHOTOS_AT_ONCE = 6
+
+/** Adds each student's photo, a few at a time so that a whole section does not flood the file store. */
+export async function readPhotos<T extends { photo_path: string | null }>(rows: T[]): Promise<(T & { photo: PdfImage | null })[]> {
+  const done: (T & { photo: PdfImage | null })[] = []
+  for (let i = 0; i < rows.length; i += PHOTOS_AT_ONCE) {
+    done.push(...await Promise.all(rows.slice(i, i + PHOTOS_AT_ONCE).map(async (row) => ({ ...row, photo: await readImage('students', row.photo_path) }))))
+  }
+  return done
+}
+
 export async function pdfResponse(document: Parameters<typeof renderToBuffer>[0], name: string) {
   return new Response(new Uint8Array(await renderToBuffer(document)), {
     headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename="${name.replace(/[^\w-]/g, '-')}.pdf"`, 'cache-control': 'private, no-store' },
