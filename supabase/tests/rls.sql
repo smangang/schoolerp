@@ -1040,6 +1040,23 @@ select pg_temp.check_count('former admin reads no holidays', 'select * from holi
 select pg_temp.act_as(null, 'anon');
 select pg_temp.check_refused('visitor reads holidays', 'select * from holidays');
 
+-- The setup checklist is for the super admin.
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_count('admin reads the setup', $$select 1 where (setup_progress() ->> 'sections')::integer >= 2$$, 1);
+select pg_temp.check_allowed('admin skips a step', $$update system_settings set setup_skipped = '{fees}'$$);
+select pg_temp.check_refused('students cannot be skipped', $$update system_settings set setup_skipped = '{students}'$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
+select pg_temp.check_count('clerk reads no setup', 'select 1 where setup_progress() is not null', 0);
+select pg_temp.check_refused('clerk ends the setup', 'update system_settings set setup_finished_at = now()');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_count('teacher reads no setup', 'select 1 where setup_progress() is not null', 0);
+select pg_temp.check_refused('teacher ends the setup', 'update system_settings set setup_finished_at = now()');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
+select pg_temp.check_count('parent reads no setup', 'select 1 where setup_progress() is not null', 0);
+select pg_temp.check_refused('parent ends the setup', 'update system_settings set setup_finished_at = now()');
+select pg_temp.act_as(null, 'anon');
+select pg_temp.check_refused('visitor reads the setup', 'select setup_progress()');
+
 select pg_temp.act_as('00000000-0000-0000-0000-000000000007');
 select pg_temp.check_count('former admin sees no settings', 'select id from system_settings', 0);
 select pg_temp.check_count('former admin sees no students', 'select * from students', 0);

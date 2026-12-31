@@ -14,7 +14,10 @@ From phase 5: daily backups with a locked copy in the cloud, online fee payment,
 2. Copy this folder to the PC and double-click `start-school-server.bat`. The first run needs internet.
 3. The browser opens a page to create the super admin account. Do this straight away: until it is done, anyone on the
    school network could.
-4. Copy the `.env` file somewhere safe. This PC's database and the saved tunnel token cannot be opened without it. A backup can.
+4. Work through **Set up your school**. The list says what the portal still needs, from the school's address to the first backup, and floats
+   over every screen of the super admin until all steps are complete and **Finish setup** is pressed. Steps a school does not need, such as
+   the timetable, can be marked **Not needed**. Afterwards the list is at the end of the **Today** page.
+5. Copy the `.env` file somewhere safe. This PC's database and the saved tunnel token cannot be opened without it. A backup can.
 
 If other devices cannot open `http://<PC address>:3000`, allow Docker Desktop through Windows Firewall for private networks.
 
