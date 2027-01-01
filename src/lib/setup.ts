@@ -77,6 +77,6 @@ export const setupExtras = (facts: SetupFacts) => [
   { title: 'School logo', why: 'On the website, receipts, certificates and ID cards.', href: '/admin/website/details', on: facts.logo },
   { title: 'Internet access', why: 'Lets parents and staff in from outside the school.', href: '/admin/settings/internet', on: facts.internet },
   { title: 'Backups in the cloud', why: 'Keeps the records when the school’s PC is lost.', href: '/admin/settings/backups', on: facts.cloud },
-  { title: 'WhatsApp messages', why: 'Tells parents about absence and overdue fees.', href: '/attendance/messages', on: facts.whatsapp },
+  { title: 'WhatsApp messages', why: 'Tells parents about absence and overdue fees, and sends notices.', href: '/attendance/messages', on: facts.whatsapp },
   { title: 'Online payments', why: 'Parents pay fees from home.', href: '/fees/online', on: facts.online_payments },
 ]

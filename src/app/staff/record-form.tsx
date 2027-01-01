@@ -67,6 +67,7 @@ export function RecordForm({ accounts, now, saved, chosen }: { accounts: Account
           <Field id="qualification" label="Qualification" optional><Input id="qualification" name="qualification" defaultValue={text('qualification')} maxLength={200} /></Field>
           <Field id="emergency_contact" label="Call in an emergency" optional><Input id="emergency_contact" name="emergency_contact" defaultValue={text('emergency_contact')} placeholder="Name and phone" maxLength={200} /></Field>
         </div>
+        <label className="flex items-center gap-3"><input type="checkbox" name="whatsapp" defaultChecked={!saved?.whatsapp_off} className="size-5 shrink-0 accent-primary" />Gets WhatsApp notices from the school</label>
         <Field id="address" label="Address" optional><Textarea id="address" name="address" rows={2} defaultValue={text('address')} maxLength={500} /></Field>
         <Field id="note" label="Note" optional hint="Only HR and the super admin read it."><Textarea id="note" name="note" rows={2} defaultValue={text('note')} maxLength={1000} aria-describedby="note-hint" /></Field>
       </section>

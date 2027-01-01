@@ -21,6 +21,8 @@ const PAYROLL = { href: '/payroll', label: 'Payroll' }
 /** What concerns the person who is signed in. */
 const MINE = { label: 'For you', links: [{ href: '/leave', label: 'Your leave' }, { href: '/payslips', label: 'Your payslips' }] }
 
+const LISTS = { href: '/messages', label: 'WhatsApp lists' }
+
 const STUDENTS = {
   label: 'Students',
   links: [
@@ -60,6 +62,7 @@ const MENUS: Partial<Record<AppRole, MenuItem[]>> = {
       links: [
         { href: '/admin/classes', label: 'Classes' },
         { href: '/holidays', label: 'Holidays' },
+        LISTS,
         { href: '/admin/website/details', label: 'School details' },
         { href: '/admin/website', label: 'Website' },
         { href: '/admin/settings/colours', label: 'Colours' },
@@ -71,7 +74,7 @@ const MENUS: Partial<Record<AppRole, MenuItem[]>> = {
       ],
     },
   ],
-  accountant: [DASHBOARD, STUDENTS, FEES, REPORTS, ATTENDANCE, TIMETABLE, EXAMS, MINE],
+  accountant: [DASHBOARD, { ...STUDENTS, links: [...STUDENTS.links, LISTS] }, FEES, REPORTS, ATTENDANCE, TIMETABLE, EXAMS, MINE],
   hr: [DASHBOARD, STAFF, PAYROLL, { href: '/staff/leave', label: 'Staff leave' }, { href: '/holidays', label: 'Holidays' }, MINE],
   teacher: [DASHBOARD, ATTENDANCE, TIMETABLE, HOMEWORK, { href: '/quizzes', label: 'Quizzes' }, { label: 'Exams', links: [{ href: '/exams', label: 'Exams and marks' }, REMARKS, MEETINGS] }, MINE],
 }
