@@ -94,10 +94,17 @@ export const pickPalette = (scheme: string, custom: unknown): Palette => (scheme
 
 export const cssVariables = (tokens: Tokens) => Object.fromEntries(NAMES.map((name) => [`--${name}`, tokens[name]]))
 
+/** Colours that tell the parts of a chart apart, in this order, also for people who see fewer colours. They stay the same in every
+ *  scheme, because eight that fit the school's own colour would look alike. Checked on the light and dark cards of all schemes. */
+export const CHART_COLORS = {
+  light: { 1: '#257de0', 2: '#f47230', 3: '#00b894', 4: '#f2a600', 5: '#ee7fac', 6: '#008a17', quiet: '#8d96a8' },
+  dark: { 1: '#338ced', 2: '#e76624', 3: '#00a888', 4: '#d28e05', 5: '#e24d8b', 6: '#0aac23', quiet: '#7f889b' },
+}
+
 /** Without a choice of the person, the device decides between light and dark. Paper is always light. */
 export function themeCss(palette: Palette): string {
   const { light, dark } = makeTheme(palette)
-  const rule = (tokens: Tokens, scheme: string) => `{${Object.entries(cssVariables(tokens)).map(([name, value]) => `${name}:${value}`).join(';')};color-scheme:${scheme}}`
+  const rule = (tokens: Tokens, scheme: 'light' | 'dark') => `{${[...Object.entries(cssVariables(tokens)), ...Object.entries(CHART_COLORS[scheme]).map(([name, value]) => [`--chart-${name}`, value])].map(([name, value]) => `${name}:${value}`).join(';')};color-scheme:${scheme}}`
   // "html:root" outranks the colours in globals.css, whichever of the two comes first.
   return `html:root${rule(light, 'light')}@media screen{html:root[data-mode=dark]${rule(dark, 'dark')}}@media screen and (prefers-color-scheme:dark){html:root:not([data-mode])${rule(dark, 'dark')}}`
 }

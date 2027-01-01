@@ -6,6 +6,8 @@ export interface MenuLink {
 }
 export type MenuItem = MenuLink | { label: string; links: MenuLink[] }
 
+const DASHBOARD = { href: '/today', label: 'Dashboard' }
+const REPORTS = { href: '/reports', label: 'Reports' }
 const ATTENDANCE = { href: '/attendance', label: 'Attendance' }
 const TIMETABLE = { href: '/timetable', label: 'Timetable' }
 const HOMEWORK = { href: '/homework', label: 'Homework' }
@@ -42,11 +44,12 @@ const FEES = {
 /** What is used every day stands in the bar itself. The rest is grouped by the work it belongs to, so that the bar keeps to one line. */
 const MENUS: Partial<Record<AppRole, MenuItem[]>> = {
   super_admin: [
-    { href: '/today', label: 'Today' },
+    DASHBOARD,
     ATTENDANCE,
     STUDENTS,
     { label: 'Teaching', links: [TIMETABLE, HOMEWORK, QUIZZES, EXAMS, REMARKS, MEETINGS] },
     FEES,
+    REPORTS,
     { label: 'Staff', links: [{ href: '/admin/staff', label: 'Staff accounts' }, LEAVE, { href: '/timetable/cover', label: 'Substitutes' }] },
     {
       label: 'School',
@@ -64,8 +67,8 @@ const MENUS: Partial<Record<AppRole, MenuItem[]>> = {
       ],
     },
   ],
-  accountant: [STUDENTS, FEES, ATTENDANCE, TIMETABLE, EXAMS, LEAVE],
-  teacher: [ATTENDANCE, TIMETABLE, HOMEWORK, { href: '/quizzes', label: 'Quizzes' }, { label: 'Exams', links: [{ href: '/exams', label: 'Exams and marks' }, REMARKS, MEETINGS] }, LEAVE],
+  accountant: [DASHBOARD, STUDENTS, FEES, REPORTS, ATTENDANCE, TIMETABLE, EXAMS, LEAVE],
+  teacher: [DASHBOARD, ATTENDANCE, TIMETABLE, HOMEWORK, { href: '/quizzes', label: 'Quizzes' }, { label: 'Exams', links: [{ href: '/exams', label: 'Exams and marks' }, REMARKS, MEETINGS] }, LEAVE],
 }
 
 export const staffMenu = (role: AppRole): MenuItem[] => MENUS[role] ?? []

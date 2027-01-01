@@ -39,9 +39,10 @@ export async function readPhotos<T extends { photo_path: string | null }>(rows: 
   return done
 }
 
-export async function pdfResponse(document: Parameters<typeof renderToBuffer>[0], name: string) {
+/** Opens in the browser, or is saved as a file straight away. */
+export async function pdfResponse(document: Parameters<typeof renderToBuffer>[0], name: string, save = false) {
   return new Response(new Uint8Array(await renderToBuffer(document)), {
-    headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename="${name.replace(/[^\w-]/g, '-')}.pdf"`, 'cache-control': 'private, no-store' },
+    headers: { 'content-type': 'application/pdf', 'content-disposition': `${save ? 'attachment' : 'inline'}; filename="${name.replace(/[^\w-]/g, '-')}.pdf"`, 'cache-control': 'private, no-store' },
   })
 }
 
