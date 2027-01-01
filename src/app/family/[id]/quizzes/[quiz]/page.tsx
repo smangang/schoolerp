@@ -31,7 +31,7 @@ export default async function ChildQuizPage({ params, searchParams }: { params: 
       {paper && <TakeQuiz key={paper.version} student={id} quiz={quiz.id} title={quiz.title} version={paper.version} questions={paper.questions} />}
       {review && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg bg-primary p-5 text-primary-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg bg-bar p-5 text-bar-foreground">
             <div>
               <p className="text-3xl font-bold tabular-nums">{review.score} of {review.total} right</p>
               {quiz.tries > 1 && <p>This was try {quiz.tries}. {howItWent(quiz)}.</p>}

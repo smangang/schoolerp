@@ -29,7 +29,7 @@ export default async function IdCardPage({ params }: { params: Promise<{ id: str
     <main className="mx-auto max-w-3xl px-4 pt-8 pb-16 sm:px-6">
       <h1 className="mb-6 text-3xl font-bold">ID card</h1>
       <article aria-label={`ID card of ${child.full_name}`} className="max-w-md overflow-hidden rounded-2xl border-2 border-primary bg-card">
-        <div className="flex items-center gap-3 bg-primary px-5 py-4 text-primary-foreground">
+        <div className="flex items-center gap-3 bg-bar px-5 py-4 text-bar-foreground">
           {school.school_logo_path && <Photo path={school.school_logo_path} alt="" eager className="size-12 shrink-0 rounded-md bg-white object-contain p-1" />}
           <div className="min-w-0">
             <p className="text-xl leading-tight font-bold break-words [font-stretch:115%]">{school.school_name}</p>

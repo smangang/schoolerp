@@ -52,8 +52,8 @@ export default async function ChildPage({ params }: { params: Promise<{ id: stri
   const base = `/family/${child.id}`
   return (
     <main className="mx-auto max-w-3xl px-4 pt-6 pb-16 sm:px-6">
-      <div className="rounded-2xl bg-primary p-2 text-primary-foreground">
-        <div className="flex items-center gap-5 rounded-xl border-2 border-primary-foreground p-4 sm:p-5">
+      <div className="rounded-2xl bg-bar p-2 text-bar-foreground">
+        <div className="flex items-center gap-5 rounded-xl border-2 border-bar-foreground p-4 sm:p-5">
           {child.photo_path && (
             // The path changes with every new photo, so the browser never shows an old one.
             // eslint-disable-next-line @next/next/no-img-element

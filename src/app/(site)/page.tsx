@@ -29,8 +29,8 @@ export default async function Home() {
       <section className="bg-muted">
         <div className="mx-auto grid max-w-6xl gap-4 px-4 py-6 sm:px-6 sm:py-10 lg:grid-cols-[3fr_2fr]">
           {/* The board over the school gate: enamel, a painted border, name, then address. */}
-          <div className={bannerPhoto ? 'rounded-2xl bg-primary p-2.5' : 'rounded-2xl bg-primary p-2.5 lg:col-span-2'}>
-            <div className="flex h-full flex-col justify-between gap-10 rounded-xl border-2 border-primary-foreground px-5 py-8 text-primary-foreground sm:px-9 sm:py-10">
+          <div className={bannerPhoto ? 'rounded-2xl bg-bar p-2.5' : 'rounded-2xl bg-bar p-2.5 lg:col-span-2'}>
+            <div className="flex h-full flex-col justify-between gap-10 rounded-xl border-2 border-bar-foreground px-5 py-8 text-bar-foreground sm:px-9 sm:py-10">
               <h1 className="text-4xl leading-[1.05] font-extrabold break-words [font-stretch:125%] sm:text-6xl">{site.school_name}</h1>
               <div className="flex flex-wrap items-end justify-between gap-6">
                 {(site.contact_address || site.contact_phone) && (

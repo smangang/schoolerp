@@ -47,7 +47,7 @@ export function SetupFloat({ facts: loaded }: { facts: SetupFacts }) {
       {/* Room to scroll the end of a page out from under it. The list itself stands above the save bars at the bottom of some pages. */}
       <div aria-hidden className="h-32 print:hidden" />
       <aside aria-label="Setup checklist" className="fixed right-3 bottom-20 z-40 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-lg border border-primary bg-card shadow-lg sm:right-5 print:hidden">
-        <button type="button" aria-expanded={open} aria-controls="setup-steps" onClick={() => choose(!open)} className="flex w-full items-center justify-between gap-3 bg-primary px-4 py-2.5 text-left font-bold text-primary-foreground outline-none focus-visible:underline">
+        <button type="button" aria-expanded={open} aria-controls="setup-steps" onClick={() => choose(!open)} className="flex w-full items-center justify-between gap-3 bg-bar px-4 py-2.5 text-left font-bold text-bar-foreground outline-none focus-visible:underline">
           <span className="min-w-0">{next ? 'Set up your school' : 'Setup is complete'}{next && !open && <span className="block truncate font-normal">Next: {next.title}</span>}</span>
           <span className="flex shrink-0 items-center gap-2 font-normal tabular-nums">{settled} of {total}{open ? <ChevronDown aria-hidden className="size-5" /> : <ChevronUp aria-hidden className="size-5" />}</span>
         </button>

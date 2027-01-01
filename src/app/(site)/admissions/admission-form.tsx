@@ -59,8 +59,8 @@ export function AdmissionForm({ classes, phone, latestBirthDate }: {
 
   if (reference) {
     return (
-      <div role="status" className="mt-8 rounded-2xl bg-primary p-2 text-primary-foreground">
-        <div className="rounded-xl border-2 border-primary-foreground px-6 py-8">
+      <div role="status" className="mt-8 rounded-2xl bg-bar p-2 text-bar-foreground">
+        <div className="rounded-xl border-2 border-bar-foreground px-6 py-8">
           <p className="text-2xl font-bold">Application received</p>
           <p className="mt-4">Your reference number</p>
           <p className="text-5xl font-extrabold [font-stretch:120%]">{reference}</p>

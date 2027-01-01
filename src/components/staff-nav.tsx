@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { currentLink, type MenuItem } from '@/lib/staff-menu'
 import { cn } from '@/lib/utils'
 
-const tab = (current: boolean) => cn('block border-b-4 py-2 outline-none hover:border-primary-foreground/50 focus-visible:border-signal', current ? 'border-primary-foreground font-bold' : 'border-transparent')
+const tab = (current: boolean) => cn('block border-b-4 py-2 outline-none hover:border-bar-foreground/50 focus-visible:border-signal', current ? 'border-bar-foreground font-bold' : 'border-transparent')
 
 export function StaffNav({ menu }: { menu: MenuItem[] }) {
   const path = usePathname()

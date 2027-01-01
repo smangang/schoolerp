@@ -71,7 +71,7 @@ function Tile({ name, onRemove, children }: { name: string; onRemove: () => void
   return (
     <li className="relative">
       {children}
-      <button type="button" onClick={onRemove} aria-label={`Remove ${name}`} className="absolute top-1 right-1 grid size-9 place-items-center rounded-full bg-foreground text-white outline-none focus-visible:ring-3 focus-visible:ring-signal [&_svg]:size-4"><X aria-hidden /></button>
+      <button type="button" onClick={onRemove} aria-label={`Remove ${name}`} className="absolute top-1 right-1 grid size-9 place-items-center rounded-full bg-foreground text-background outline-none focus-visible:ring-3 focus-visible:ring-signal [&_svg]:size-4"><X aria-hidden /></button>
     </li>
   )
 }

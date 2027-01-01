@@ -342,6 +342,14 @@ whether or not internet access to the portal is on, as long as the server PC has
   has no limit, so the office can enter walk-in applications on the same form.
 - To stop taking applications, open **Edit school details** and turn off **Accept admission applications online**.
 
+## Colours
+
+- Under **School**, **Colours**, the super admin chooses one of eight colour schemes for the website and the portal, or one to five own
+  colours: main colour, menu bar, page, text and highlight. The portal works out those that are left automatic.
+- A colour that would make text hard to read is shown a little darker or lighter. The page says so, and a preview shows light and dark.
+- The moon or sun at the top of every page switches between light and dark on that device. Before that, the portal follows the device.
+- Paper is always light. Receipts, certificates, report cards and ID cards in PDF keep their own colours.
+
 ## How it fits together
 
 | Service | Job |

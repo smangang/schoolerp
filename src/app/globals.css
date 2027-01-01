@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 
-/* School signboard enamel: cobalt with white lettering, on cool white. */
+/* School signboard enamel: cobalt with white lettering, on cool white.
+   The root layout puts the school's own colours and the dark ones over these, from lib/theme.ts. */
 :root {
   --background: #f3f6fb;
   --foreground: #14203f;
@@ -11,13 +12,25 @@
   --input: #8391b3;
   --primary: #1d3c8f;
   --primary-foreground: #ffffff;
+  --bar: #1d3c8f;
+  --bar-foreground: #ffffff;
   --ring: #1d3c8f;
   --destructive: #a8261d;
   --open: #0f6b42;
   --wait: #8a5200;
   --closed: #a8261d;
+  --on-status: #ffffff;
   --signal: #f6c637;
   --signal-foreground: #14203f;
+}
+
+@custom-variant dark {
+  @media screen {
+    &:where([data-mode='dark'] *) { @slot; }
+    @media (prefers-color-scheme: dark) {
+      &:where(:root:not([data-mode]) *) { @slot; }
+    }
+  }
 }
 
 @theme inline {
@@ -31,11 +44,14 @@
   --color-input: var(--input);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-bar: var(--bar);
+  --color-bar-foreground: var(--bar-foreground);
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
   --color-open: var(--open);
   --color-wait: var(--wait);
   --color-closed: var(--closed);
+  --color-on-status: var(--on-status);
   --color-signal: var(--signal);
   --color-signal-foreground: var(--signal-foreground);
   --animate-ticker: ticker 40s linear -19s infinite;
