@@ -1092,6 +1092,28 @@ select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
 select pg_temp.check_refused('super admin cannot change the list of demo records', $$insert into app.demo_items values ('students', 'x')$$);
 select pg_temp.check_allowed('super admin sees the demo data page', $$select public.demo_state()$$);
 
+-- Certificate designs, merit students and ranks
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_allowed('admin sets a design', $$insert into certificate_designs (type, design) values ('Merit', '{"style": "classic"}')$$);
+select pg_temp.check_clash('a merit certificate without a rank', $$select issue_certificate('b0000000-0000-0000-0000-000000000011', (select id from students limit 1), 'Merit', '{"name":"Child","year":"x","fields":{"rank":"1"}}')$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
+select pg_temp.check_allowed('clerk reads designs', 'select * from certificate_designs');
+select pg_temp.check_refused('clerk adds a design', $$insert into certificate_designs (type, design) values ('TC', '{}')$$);
+update certificate_designs set design = '{}' where true;
+select pg_temp.check_count('clerk cannot change a design', $$select 1 from certificate_designs where design ->> 'style' = 'classic'$$, 1);
+select pg_temp.check_refused('clerk sets the number of merit students', $$select set_merit_count(gen_random_uuid(), 5::smallint)$$);
+select pg_temp.check_refused('clerk reads the table of ranks directly', 'select * from year_ranks');
+select pg_temp.check_allowed('clerk makes event certificates together', $$select issue_certificates(gen_random_uuid(), 'Event', (select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'student', s.id, 'printed', '{"name":"Child"}'::jsonb)) from students s))$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_count('teacher sees no designs', 'select * from certificate_designs', 0);
+select pg_temp.check_refused('teacher makes event certificates', $$select issue_certificates(gen_random_uuid(), 'Event', '[{}]')$$);
+select pg_temp.check_refused('teacher works out ranks', 'select app.fill_ranks(gen_random_uuid())');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
+select pg_temp.check_count('parent sees no list of merit students', $$select 1 from (select jsonb_array_elements(merit_list(y.id)) from academic_years y) x$$, 0);
+select pg_temp.act_as(null, 'anon');
+select pg_temp.check_refused('visitor reads ranks', 'select * from student_ranks(gen_random_uuid())');
+select pg_temp.check_refused('visitor reads designs', 'select * from certificate_designs');
+
 select pg_temp.act_as('00000000-0000-0000-0000-000000000007');
 select pg_temp.check_count('former admin sees no settings', 'select id from system_settings', 0);
 select pg_temp.check_count('former admin sees no students', 'select * from students', 0);

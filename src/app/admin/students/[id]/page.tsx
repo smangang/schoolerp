@@ -14,6 +14,7 @@ import { Papers } from './papers'
 import { Remarks } from './remarks'
 import { ParentAccounts } from './parent-accounts'
 import { StudentAccount } from './student-account'
+import { MeritLine, Ranks } from './ranks'
 import { EditStudent } from './edit-student'
 
 export const metadata: Metadata = { title: 'Student' }
@@ -34,10 +35,12 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   return (
     <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6">
       <Link href="/admin/students" className="text-primary underline underline-offset-4">All students</Link>
-      <h1 className="mt-3 mb-6 text-3xl font-bold break-words">{data.full_name}</h1>
+      <h1 className="mt-3 text-3xl font-bold break-words">{data.full_name}</h1>
+      <div className="mb-6"><MeritLine studentId={id} /></div>
       <EditStudent student={data} classes={classes} latestBirthDate={today()} canDelete={session?.role === 'super_admin'}>
         <ParentAccounts student={data} />
         <StudentAccount studentId={id} active={data.status === 'Active'} />
+        <Ranks studentId={id} />
         <Papers studentId={id} status={data.status} />
         <FeeSummary studentId={id} />
         <AttendanceSummary studentId={id} />

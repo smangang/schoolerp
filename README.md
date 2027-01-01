@@ -299,13 +299,26 @@ whether or not internet access to the portal is on, as long as the server PC has
 
 - **Students**, **ID cards** prints a section, ten cards to an A4 page at bank card size. Tick only the students who need one.
   The QR code holds the admission number.
-- To make a transfer, bonafide or character certificate, open the student's record. The portal fills in what it knows, and
-  anything left empty on a transfer certificate prints as a blank line.
+- To make a transfer, provisional, character, bonafide or event certificate for one student, open the student's record. The portal fills in
+  what it knows, and anything left empty on a transfer certificate prints as a blank line.
+- **Certificates**, **Certificates for an event** makes them for many students at once, from any class, each with an award such as first place
+  or taking part. They print together.
+- Under **School**, **Certificate designs**, the super admin sets for each kind the style, paper, colours, title, wording, signatures, logo and
+  photo, or a background picture of the school's own. **Test print** shows the PDF before saving. The lines of a transfer certificate are fixed.
 - A transfer certificate marks the student as having left. It warns about unpaid fees but does not stop.
-- Each kind has its own numbers, starting again every year, such as TC/2027/001. A certificate keeps the details it was
-  given with. Only the super admin can cancel one, which keeps it on record and puts a transferred student back.
+- Each kind has its own numbers, starting again every year, such as TC/2027/001. A certificate keeps the details and the
+  design it was given with. Only the super admin can cancel one, which keeps it on record and puts a transferred student back.
 - Add the school's logo and affiliation number under **School**, **School details**.
 - All PDFs, receipts included, use a Latin typeface. Names in other scripts do not print correctly on them.
+
+### Merit students
+
+- Publishing the year report cards keeps each student's rank. The first 3, 4 or 5 ranks of a class are its merit students. The super admin
+  sets how many on **Students**, **Merit students**, for each year, and the next year starts with the same number. Equal marks share a rank.
+- **Merit students** lists them by class and makes their certificates.
+- The student's record shows the merit year and the rank in every published year. Families see them too. If the year report hides ranks,
+  families see only that the child is a merit student.
+- Opening a published year report again takes its ranks away until it is published once more. Certificates already given stay.
 
 ## Parent accounts
 

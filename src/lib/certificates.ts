@@ -1,9 +1,13 @@
 import { formatDate, isDate } from './dates.ts'
 import { numberInWords } from './fees.ts'
 
-export const CERTIFICATE_TYPES = ['TC', 'Bonafide', 'Character'] as const
+export const CERTIFICATE_TYPES = ['TC', 'Provisional', 'Character', 'Bonafide', 'Event', 'Merit'] as const
 export type CertificateType = (typeof CERTIFICATE_TYPES)[number]
-export const CERTIFICATE_LABEL: Record<CertificateType, string> = { TC: 'Transfer certificate', Bonafide: 'Bonafide certificate', Character: 'Character certificate' }
+export const CERTIFICATE_LABEL: Record<CertificateType, string> = {
+  TC: 'Transfer certificate', Provisional: 'Provisional certificate', Character: 'Character certificate', Bonafide: 'Bonafide certificate', Event: 'Event certificate', Merit: 'Merit certificate',
+}
+/** Made from a student's record. Merit certificates are made from the list of merit students. */
+export const SINGLE_TYPES = CERTIFICATE_TYPES.filter((type) => type !== 'Merit')
 
 /** Everything printed on a certificate, saved with it. */
 export interface CertificateDetails {
@@ -26,6 +30,7 @@ export interface CertificateField {
   suggestions?: string[]
 }
 
+export const AWARDS = ['first place', 'second place', 'third place', 'taking part']
 const PURPOSES = ['opening a bank account', 'a scholarship', 'a passport', 'a bus or rail pass', 'an Aadhaar update']
 
 /** What the office fills in for each kind. The rest comes from the student's record. */
@@ -51,6 +56,19 @@ export const CERTIFICATE_FIELDS: Record<CertificateType, CertificateField[]> = {
     { key: 'remarks', label: 'Other remarks' },
   ],
   Bonafide: [{ key: 'purpose', label: 'Needed for', required: true, suggestions: PURPOSES }],
+  Provisional: [
+    { key: 'exam', label: 'Examination passed', required: true, suggestions: ['All India Secondary School Examination', 'High School Leaving Certificate Examination', 'Higher Secondary Examination'] },
+    { key: 'held', label: 'Month and year of the examination' },
+    { key: 'roll', label: 'Roll number in the examination' },
+    { key: 'result', label: 'Result', suggestions: ['first division', 'second division', 'third division', 'distinction'] },
+  ],
+  Event: [
+    { key: 'event', label: 'Event', required: true, suggestions: ['the inter-class quiz', 'the annual sports day', 'the drawing competition', 'the debate competition'] },
+    { key: 'award', label: 'For', required: true, suggestions: AWARDS },
+    { key: 'event_date', label: 'Date of the event', kind: 'date' },
+  ],
+  // Filled in from the year report.
+  Merit: [],
   Character: [
     { key: 'conduct', label: 'Character and conduct', required: true, suggestions: ['good', 'very good', 'excellent'] },
     { key: 'purpose', label: 'Needed for', suggestions: ['admission to another school', 'a job application'] },
@@ -95,13 +113,5 @@ export function transferLines(details: CertificateDetails): { label: string; val
   ]
 }
 
-/** The paragraphs of a bonafide or character certificate. */
-export function letter(type: 'Bonafide' | 'Character', details: CertificateDetails): string[] {
-  const who = `${details.name}${details.guardian ? `, child of ${details.guardian},` : ''}`
-  const born = details.dob ? `, and the date of birth in the school’s records is ${formatDate(details.dob)}` : ''
-  const purpose = details.fields.purpose ? [`This certificate is issued for ${details.fields.purpose}.`] : []
-  return type === 'Bonafide'
-    ? [`This is to certify that ${who} is a bonafide student of this school, studying in ${details.class_name}${details.year ? ` in the school year ${details.year}` : ''}. The admission number is ${details.admission_no}${born}.`, ...purpose]
-    : [`This is to certify that ${who} ${details.studying ? 'is studying' : 'studied'} at this school, ${details.studying ? '' : 'last '}in ${details.class_name}, with admission number ${details.admission_no}.`,
-      `To the best of our knowledge, the student’s character and conduct ${details.studying ? 'are' : 'were'} ${details.fields.conduct}.`, ...purpose]
-}
+/** 1 as "first", up to 31. */
+export const ordinal = (n: number) => DAYS[n - 1] ?? String(n)

@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getAccount, getYear } from '@/app/fees/data'
 import { isUuid } from '@/lib/admission-form'
-import { CERTIFICATE_LABEL, CERTIFICATE_TYPES } from '@/lib/certificates'
+import { CERTIFICATE_LABEL, SINGLE_TYPES } from '@/lib/certificates'
 import { formatDate, today } from '@/lib/dates'
 import { money } from '@/lib/fees'
 import { createClient } from '@/lib/supabase/server'
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: 'Make a certificate' }
 
 export default async function MakeCertificatePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ type?: string | string[] }> }) {
   const [{ id }, { type: asked }] = await Promise.all([params, searchParams])
-  const type = CERTIFICATE_TYPES.find((known) => known === asked)
+  const type = SINGLE_TYPES.find((known) => known === asked)
   if (!isUuid(id) || !type) notFound()
   const supabase = await createClient()
   const [{ data: student }, account, year] = await Promise.all([
