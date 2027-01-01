@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { isSunday } from '@/lib/attendance'
 import { formatDate, today } from '@/lib/dates'
+import { getDemoState } from '@/lib/demo-data'
 import { balance } from '@/lib/expenses'
 import { money, sum } from '@/lib/fees'
 import { getHolidays } from '@/lib/holiday-data'
@@ -23,7 +24,7 @@ export default async function TodayPage() {
   const now = today(), until = addDays(now, DAYS_AHEAD)
   const supabase = await createClient()
   const number = (table: string) => supabase.from(table).select('id', { count: 'exact', head: true })
-  const [registers, away, pending, uncovered, applications, refunds, settings, taken, spent, month, owed, papers, meetings, holidays] = await Promise.all([
+  const [registers, away, pending, uncovered, applications, refunds, settings, taken, spent, month, owed, papers, meetings, holidays, demo] = await Promise.all([
     supabase.rpc('attendance_overview', { day: now }),
     supabase.from('staff_leave').select('id, kind, ends, half_day, staff:profiles!staff_leave_staff_id_fkey(full_name)').eq('status', 'Approved').lte('starts', now).gte('ends', now).order('ends').returns<Away[]>(),
     number('staff_leave').eq('status', 'Pending'),
@@ -38,6 +39,7 @@ export default async function TodayPage() {
     supabase.from('exam_papers').select('paper_date, exams!inner(id, name)').gte('paper_date', now).lte('paper_date', until).order('paper_date').returns<{ paper_date: string; exams: { id: string; name: string } }[]>(),
     supabase.from('meetings').select('id, title, held_on').gte('held_on', now).lte('held_on', until).returns<{ id: string; title: string; held_on: string }[]>(),
     getHolidays(),
+    getDemoState(),
   ])
   const error = [registers, away, pending, uncovered, applications, refunds, settings, taken, spent, month, owed, papers, meetings].find((result) => result.error)?.error
   if (error) throw new Error(`Reading the summary failed: ${error.message}`)
@@ -66,6 +68,7 @@ export default async function TodayPage() {
     <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6">
       <h1 className="text-3xl font-bold">Today</h1>
       <p className="mb-6 text-muted-foreground">{formatDate(now)}</p>
+      {demo.loaded_at && <p className="mb-8 border-l-4 border-wait bg-card px-4 py-3">These figures include demo data. <Link href="/admin/settings/demo" className={LINK}>Open Demo data</Link></p>}
 
       <section aria-labelledby="waiting" className="mb-10">
         <h2 id="waiting" className="mb-3 text-xl font-bold">Waiting for you</h2>

@@ -350,6 +350,17 @@ whether or not internet access to the portal is on, as long as the server PC has
 - The moon or sun at the top of every page switches between light and dark on that device. Before that, the portal follows the device.
 - Paper is always light. Receipts, certificates, report cards and ID cards in PDF keep their own colours.
 
+## Demo data
+
+- Under **School**, **Demo data**, the super admin adds invented records for trying out every screen: 40 students in classes named Demo Class,
+  staff, parents, attendance, timetable, homework, exams, fees, expenses, admissions, certificates and website entries.
+- The page lists the demo accounts. They share one password, which is shown once. **Set a new password** makes another.
+- Nothing leaves the school: demo students get no WhatsApp messages and cannot pay online. Demo notices and events do show on the public website.
+- **Remove demo data** takes out the demo records and everything entered for them or by demo people. The school's own records stay.
+  Students added by hand to a demo class are removed only after the super admin ticks that they were tests.
+- Remove the demo data before entering real fees, certificates or expenses. Both share one run of numbers, so a gap would stay otherwise.
+- A demo account that made a real receipt or certificate is switched off and not deleted, so that the record keeps its name.
+
 ## How it fits together
 
 | Service | Job |

@@ -43,6 +43,7 @@ export async function startPayment(student: string, bills: string[], total: numb
       refresh()
       return { error: 'These bills have just changed. Check what is still to pay and try again.' }
     }
+    if (error?.code === 'DM002') return { error: 'This is a demo student, so no real payment can be made.' }
     if (error) throw new Error(error.message)
     let order = data.order_ref
     if (!order) {
