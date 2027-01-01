@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import test from 'node:test'
 import { currentLink, staffMenu } from './staff-menu.ts'
 
-const ROLES = ['super_admin', 'accountant', 'teacher'] as const
+const ROLES = ['super_admin', 'accountant', 'hr', 'teacher'] as const
 const hrefs = (role: (typeof ROLES)[number]) => staffMenu(role).flatMap((item) => ('links' in item ? item.links : [item])).map(({ href }) => href)
 
 test('every link leads to a page, once', () => {

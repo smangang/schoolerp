@@ -5,7 +5,7 @@ import { byBucket, DEMO_ACCOUNTS, demoFiles, personPicture } from './demo.ts'
 import { detectFileType } from './file-type.ts'
 
 test('no demo account can be reached', () => {
-  assert.equal(new Set(DEMO_ACCOUNTS.map(({ email }) => email)).size, 12)
+  assert.equal(new Set(DEMO_ACCOUNTS.map(({ email }) => email)).size, 13)
   for (const { email } of DEMO_ACCOUNTS) assert.match(email, /\.invalid$/)
 })
 

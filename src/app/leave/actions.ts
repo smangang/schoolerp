@@ -22,7 +22,7 @@ function explain(error: { code?: string; message: string }, reasons: Record<stri
 
 /** `id` is made by the browser, so a second send does not ask twice. */
 export async function requestLeave(id: string, form: FormData): Promise<ActionOutcome> {
-  const supabase = await clientFor('teacher', 'accountant')
+  const supabase = await clientFor('teacher', 'accountant', 'hr')
   if (!supabase || !isUuid(id)) return REFUSED
   const checked = checkLeave(form, undefined, await getHolidays())
   if ('error' in checked) return checked
@@ -34,7 +34,7 @@ export async function requestLeave(id: string, form: FormData): Promise<ActionOu
 }
 
 export async function withdrawLeave(id: string): Promise<ActionOutcome> {
-  const supabase = await clientFor('teacher', 'accountant')
+  const supabase = await clientFor('teacher', 'accountant', 'hr')
   if (!supabase || !isUuid(id)) return REFUSED
   const { error } = await supabase.rpc('withdraw_leave', { request: id })
   revalidatePath('/leave')

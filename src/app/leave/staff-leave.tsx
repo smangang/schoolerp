@@ -11,8 +11,8 @@ import { Decide } from './leave-forms'
 const PAGE = 20
 const SOON = 14
 
-/** What the super admin sees: requests to decide, who is away, and earlier decisions. */
-export async function StaffLeave({ now, page }: { now: string; page: number }) {
+/** What the super admin sees: requests to decide, who is away, and earlier decisions. HR sees the same and decides nothing. */
+export async function StaffLeave({ now, page, path = '/leave', decides = true }: { now: string; page: number; path?: string; decides?: boolean }) {
   const supabase = await createClient()
   const [year, holidays] = await Promise.all([getYear(now), getHolidays()])
   const [waiting, away, earlier, inYear] = await Promise.all([
@@ -24,7 +24,7 @@ export async function StaffLeave({ now, page }: { now: string; page: number }) {
   // PGRST103: a page after the last one.
   const error = waiting.error ?? away.error ?? inYear.error ?? (earlier.error?.code === 'PGRST103' ? null : earlier.error)
   if (error) throw new Error(`Reading leave failed: ${error.message}`)
-  const teachers = [...new Set([...waiting.data!, ...away.data!].filter(({ staff }) => staff.role === 'teacher').map(({ staff_id }) => staff_id))]
+  const teachers = !decides ? [] : [...new Set([...waiting.data!, ...away.data!].filter(({ staff }) => staff.role === 'teacher').map(({ staff_id }) => staff_id))]
   const lessons = new Map(await Promise.all(teachers.map(async (id) => {
     const { data, error } = await supabase.rpc('timetable_week', { target_section: null, target_teacher: id })
     if (error) throw new Error(`Reading a timetable failed: ${error.message}`)
@@ -55,10 +55,10 @@ export async function StaffLeave({ now, page }: { now: string; page: number }) {
 
   return (
     <>
-      <Link href="/admin/staff" className={link}>Staff</Link>
-      <h1 className="mt-3 mb-6 text-3xl font-bold">Leave</h1>
+      {decides && <Link href="/admin/staff" className={link}>Staff</Link>}
+      <h1 className={decides ? 'mt-3 mb-6 text-3xl font-bold' : 'mb-6 text-3xl font-bold'}>{decides ? 'Leave' : 'Staff leave'}</h1>
       <section aria-labelledby="waiting">
-        <h2 id="waiting" className="mb-3 text-xl font-bold">To decide</h2>
+        <h2 id="waiting" className="mb-3 text-xl font-bold">{decides ? 'To decide' : 'Waiting for the super admin'}</h2>
         {waiting.data!.length ? (
           <ul className="space-y-4">
             {waiting.data!.map((row) => (
@@ -66,11 +66,11 @@ export async function StaffLeave({ now, page }: { now: string; page: number }) {
                 {facts(row)}
                 <p className="mt-2">Approved so far in {year.name}: {taken(row.staff_id) ? describeDays(taken(row.staff_id)) : 'none'}</p>
                 {cover(row)}
-                <Decide id={row.id} name={row.staff.full_name} status="Pending" />
+                {decides && <Decide id={row.id} name={row.staff.full_name} status="Pending" />}
               </li>
             ))}
           </ul>
-        ) : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">No requests are waiting. Teachers and accountants ask under Leave.</p>}
+        ) : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">No requests are waiting. Staff ask under Your leave.</p>}
       </section>
       {away.data!.length > 0 && (
         <section aria-labelledby="away" className="mt-10">
@@ -81,7 +81,7 @@ export async function StaffLeave({ now, page }: { now: string; page: number }) {
                 <p className="flex flex-wrap justify-between gap-x-6"><span className="text-lg font-semibold break-words">{row.staff.full_name}</span>{row.starts <= now && <span className="font-semibold text-wait">Away today</span>}</p>
                 <p>{describeSpan(row)}{row.half_day && ', half a day'}</p>
                 {cover(row)}
-                {row.staff.role === 'teacher' && <Link href={`/timetable/cover?date=${row.starts > now ? row.starts : now}`} className={link}>Choose substitutes</Link>}
+                {decides && row.staff.role === 'teacher' && <Link href={`/timetable/cover?date=${row.starts > now ? row.starts : now}`} className={link}>Choose substitutes</Link>}
               </li>
             ))}
           </ul>
@@ -96,14 +96,14 @@ export async function StaffLeave({ now, page }: { now: string; page: number }) {
                 {facts(row)}
                 {row.reply && <p className="mt-2 border-l-4 border-primary pl-3 break-words whitespace-pre-line">{row.reply}</p>}
                 <p className="mt-1"><span className={row.status === 'Approved' ? 'font-semibold text-open' : 'font-semibold text-destructive'}>{row.status}</span><span className="text-muted-foreground">, asked on {formatDate(row.created_at)}</span></p>
-                <Decide id={row.id} name={row.staff.full_name} status={row.status} />
+                {decides && <Decide id={row.id} name={row.staff.full_name} status={row.status} />}
               </li>
             ))}
           </ul>
           {(total > PAGE || page > 1) && (
             <nav aria-label="Pages" className="mt-6 flex justify-between">
-              {page > 1 ? <Link href={`/leave?page=${page - 1}`} className={link}>Previous page</Link> : <span />}
-              {total > page * PAGE && <Link href={`/leave?page=${page + 1}`} className={link}>Next page</Link>}
+              {page > 1 ? <Link href={`${path}?page=${page - 1}`} className={link}>Previous page</Link> : <span />}
+              {total > page * PAGE && <Link href={`${path}?page=${page + 1}`} className={link}>Next page</Link>}
             </nav>
           )}
         </section>

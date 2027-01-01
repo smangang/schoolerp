@@ -101,7 +101,7 @@ function ChartBox({ chart, paint }: { chart: Chart; paint: Paint }) {
 
 const show = (value: Cell, kind: Kind = 'text') => (value === null || value === undefined ? '' : kind === 'money' ? (Number(value) < 0 ? `−${money(-Number(value))}` : money(Number(value))) : kind === 'date' ? formatDate(String(value)) : typeof value === 'number' ? showValue(value, 'number') : value)
 
-function Rows({ table: { name, title = name, columns, rows } }: { table: Table }) {
+export function Rows({ table: { name, title = name, columns, rows } }: { table: Table }) {
   const widths = columns.map(({ width, kind }) => width ?? (kind === 'money' ? 16 : kind === 'number' ? 10 : 18))
   const cell = (at: number) => ({ flexGrow: widths[at], flexShrink: 1, flexBasis: 0, paddingRight: at === columns.length - 1 ? 0 : 6, textAlign: columns[at].kind === 'money' || columns[at].kind === 'number' ? 'right' as const : 'left' as const })
   const total = (at: number) => Math.round(rows.reduce((all, row) => all + (Number(row[at]) || 0) * 100, 0)) / 100

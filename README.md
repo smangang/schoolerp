@@ -3,7 +3,7 @@
 A school portal that runs on a Windows PC in the school, works without internet, and can be opened to the internet from
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
-staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, teachers' remarks, staff leave, substitute teachers, parent-teacher meetings, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
+staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, teachers' remarks, staff leave, substitute teachers, staff records and payroll, parent-teacher meetings, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
 receipts, expenses, ID cards and certificates), with a dashboard for every role and reports for meetings.
 From phase 5: daily backups with a locked copy in the cloud, online fee payment, and WhatsApp messages about absence and overdue fees.
 
@@ -79,7 +79,7 @@ whether or not internet access to the portal is on, as long as the server PC has
 
 ## Staff accounts
 
-- The super admin adds teachers, accountants and other super admins under **Staff**, **Staff accounts**. The portal sends no email: it shows a
+- The super admin adds teachers, accountants, HR and other super admins under **Staff**, **Sign-in accounts**. The portal sends no email: it shows a
   temporary password once, to hand over in person, and asks for a new one at the first sign-in.
 - **Reset password** makes a new temporary password and signs the person out everywhere.
 - **Turn off account** closes the portal to someone who has left and keeps their past work.
@@ -93,6 +93,7 @@ Everyone lands on their own dashboard after signing in. Figures lead to the scre
   latest published exam, who is on leave, and the holidays, exams and meetings of the next 14 days.
 - **Accountant:** fees and expenses of the day and the month, unpaid fees, and what waits at the office.
 - **Teacher:** today's lessons, homework, leave, and the attendance of their own sections. No money is shown.
+- **HR:** staff, leave, the state of the payroll, salaries by month, and what is still missing. No students, fees or marks.
 - **Parent and student:** attendance, results by subject and homework of the child. Only parents see fees.
 
 ## Reports
@@ -212,13 +213,36 @@ Everyone lands on their own dashboard after signing in. Figures lead to the scre
 
 ## Leave
 
-- Teachers and accountants ask for leave under **Leave**: the kind, the days or half a day, and the reason. Up to 30 days back is
+- Teachers, accountants and HR ask for leave under **For you**, **Your leave**: the kind, the days or half a day, and the reason. Up to 30 days back is
   possible, for medical leave written down afterwards. They can withdraw a request until it is answered, and approved leave until
   the day before it starts.
 - The super admin sees a notice on every screen while requests are waiting. **Staff**, **Leave** shows each request with the days
   already approved this school year and the lessons that would have no teacher, and lists who is away in the next 14 days. A
   decision can be changed later.
 - Sundays and the school's holidays are not counted.
+- **Leave without pay** takes a thirtieth of the month's salary off for each day, once it is approved. HR sees all leave and does not decide on it.
+
+## Staff records and payroll
+
+HR and the super admin work here. HR cannot change their own record, salary or payslip, and teachers and accountants cannot open these screens.
+
+1. Under **Staff records**, add everyone the school pays, teaching and non-teaching, with or without a sign-in account. Enter the bank
+   account, and under **Salary** the basic pay, dearness allowance, other allowances and what is held back each month.
+2. Under **Payroll**, **PF and professional tax**, check the PF shares and the salary limit, and copy the professional tax slabs of your state. Until
+   the slabs are filled in, no professional tax is held back. Ask the school's accountant to confirm both.
+3. **Prepare salaries** works out a month. Open a person to enter unpaid days, extra pay or a deduction for this month only.
+4. HR sends the month for approval. Only the super admin approves it, or sends it back with a message.
+5. Pay the people with **List for the bank**, then tick them and choose **Mark as paid**. The portal itself sends no money.
+
+- A month always counts 30 days. Someone who joins or leaves in the month is paid a thirtieth for each calendar day at work.
+- PF is worked out on basic and dearness allowance, for those whose record says so. ESI and income tax are not worked out; enter them as
+  deductions if they apply.
+- An advance is noted in the staff record and held back month by month until it is given back.
+- Each payment makes one expense called Salaries, without names. Stop entering salaries by hand, or they count twice. Advances and the
+  deposits of PF and professional tax are still entered under **Expenses**.
+- The super admin can undo a payment with a reason. A paid month cannot be opened again before that.
+- Staff read and save their own payslips under **For you**, **Your payslips**, once the month is approved.
+- The register can be saved as PDF, to be signed, or as Excel.
 
 ## Substitutes
 
@@ -383,6 +407,7 @@ Everyone lands on their own dashboard after signing in. Figures lead to the scre
   staff, parents, attendance, timetable, homework, exams, fees, expenses, admissions, certificates and website entries.
 - The page lists the demo accounts. They share one password, which is shown once. **Set a new password** makes another.
 - Nothing leaves the school: demo students get no WhatsApp messages and cannot pay online. Demo notices and events do show on the public website.
+- Demo staff records and two months of payroll are added only while the school has no staff records or payroll of its own.
 - **Remove demo data** takes out the demo records and everything entered for them or by demo people. The school's own records stay.
   Students added by hand to a demo class are removed only after the super admin ticks that they were tests.
 - Remove the demo data before entering real fees, certificates or expenses. Both share one run of numbers, so a gap would stay otherwise.

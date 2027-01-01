@@ -16,6 +16,10 @@ const EXAMS = { href: '/exams', label: 'Exams' }
 const REMARKS = { href: '/remarks', label: 'Remarks' }
 const MEETINGS = { href: '/meetings', label: 'Parent-teacher meetings' }
 const LEAVE = { href: '/leave', label: 'Leave' }
+const STAFF = { href: '/staff', label: 'Staff records' }
+const PAYROLL = { href: '/payroll', label: 'Payroll' }
+/** What concerns the person who is signed in. */
+const MINE = { label: 'For you', links: [{ href: '/leave', label: 'Your leave' }, { href: '/payslips', label: 'Your payslips' }] }
 
 const STUDENTS = {
   label: 'Students',
@@ -50,7 +54,7 @@ const MENUS: Partial<Record<AppRole, MenuItem[]>> = {
     { label: 'Teaching', links: [TIMETABLE, HOMEWORK, QUIZZES, EXAMS, REMARKS, MEETINGS] },
     FEES,
     REPORTS,
-    { label: 'Staff', links: [{ href: '/admin/staff', label: 'Staff accounts' }, LEAVE, { href: '/timetable/cover', label: 'Substitutes' }] },
+    { label: 'Staff', links: [STAFF, PAYROLL, { href: '/admin/staff', label: 'Sign-in accounts' }, LEAVE, { href: '/timetable/cover', label: 'Substitutes' }] },
     {
       label: 'School',
       links: [
@@ -67,8 +71,9 @@ const MENUS: Partial<Record<AppRole, MenuItem[]>> = {
       ],
     },
   ],
-  accountant: [DASHBOARD, STUDENTS, FEES, REPORTS, ATTENDANCE, TIMETABLE, EXAMS, LEAVE],
-  teacher: [DASHBOARD, ATTENDANCE, TIMETABLE, HOMEWORK, { href: '/quizzes', label: 'Quizzes' }, { label: 'Exams', links: [{ href: '/exams', label: 'Exams and marks' }, REMARKS, MEETINGS] }, LEAVE],
+  accountant: [DASHBOARD, STUDENTS, FEES, REPORTS, ATTENDANCE, TIMETABLE, EXAMS, MINE],
+  hr: [DASHBOARD, STAFF, PAYROLL, { href: '/staff/leave', label: 'Staff leave' }, { href: '/holidays', label: 'Holidays' }, MINE],
+  teacher: [DASHBOARD, ATTENDANCE, TIMETABLE, HOMEWORK, { href: '/quizzes', label: 'Quizzes' }, { label: 'Exams', links: [{ href: '/exams', label: 'Exams and marks' }, REMARKS, MEETINGS] }, MINE],
 }
 
 export const staffMenu = (role: AppRole): MenuItem[] => MENUS[role] ?? []
