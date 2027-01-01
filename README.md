@@ -65,7 +65,7 @@ whether or not internet access to the portal is on, as long as the server PC has
 
 1. In the Cloudflare dashboard, turn on R2 and create a bucket that is not public. R2 stores 10 GB a month at no charge; see its
    prices for more. Under **Manage** next to **API Tokens**, create a token with **Object Read & Write** for this bucket only.
-2. In the portal, open **Backups** and save the account ID, the bucket's name and the two keys.
+2. In the portal, open **School**, **Backups** and save the account ID, the bucket's name and the two keys.
 3. **Show the recovery key**, write it on paper and keep it outside the school. Then turn on **Save a copy in the cloud**.
 
 - Backups are locked on the server PC (AES-256-GCM) before they are sent. Cloudflare cannot open them, and neither can anyone else
@@ -74,12 +74,12 @@ whether or not internet access to the portal is on, as long as the server PC has
   the super admin sees a yellow bar. The same 7 days, 5 weeks and 12 months are kept as on the PC.
 - Someone who takes over the server PC could delete the copies too. To prevent this, add a lock rule of 30 days in the bucket's
   settings in Cloudflare. The portal then removes old copies when the lock ends.
-- On a new PC, run `start-school-server.bat`, save the access and the recovery key under **Backups**, download the backup there,
+- On a new PC, run `start-school-server.bat`, save the access and the recovery key under **School**, **Backups**, download the backup there,
   copy it into the `backups` folder and run `restore-backup.bat`. Turn on the copies only after that.
 
 ## Staff accounts
 
-- The super admin adds teachers, accountants and other super admins under **Staff**. The portal sends no email: it shows a
+- The super admin adds teachers, accountants and other super admins under **Staff**, **Staff accounts**. The portal sends no email: it shows a
   temporary password once, to hand over in person, and asks for a new one at the first sign-in.
 - **Reset password** makes a new temporary password and signs the person out everywhere.
 - **Turn off account** closes the portal to someone who has left and keeps their past work.
@@ -100,7 +100,7 @@ whether or not internet access to the portal is on, as long as the server PC has
 
 ### Holidays
 
-- The super admin enters the school's holidays under **Classes**, **Holidays**, each with its first and last day. Sundays need no entry.
+- The super admin enters the school's holidays under **School**, **Holidays**, each with its first and last day. Sundays need no entry.
 - On a holiday the portal does not ask for attendance, there are no lessons to cover, and days of leave do not count. Tick **Only the
   students are off, the staff work** when leave should still count.
 - Staff find the list under **Attendance**, **Holidays**. Parents and students see the coming holidays on their first page and in the attendance calendar.
@@ -108,7 +108,7 @@ whether or not internet access to the portal is on, as long as the server PC has
 
 ### The next school year
 
-- Add the next year under **Classes**, **School years**, and plan it under **Next school year**. Only the super admin can do this.
+- Add the next year under **School**, **Classes**, **School years**, and plan it under **Next school year**. Only the super admin can do this.
   Nothing happens to the classes until the year is started, so the plan can be made over several weeks.
 - Usually a section goes one class up into the section of the same name, and the last class leaves the school. The super admin can
   choose something else for a section, or for single students who stay, leave or change section.
@@ -122,7 +122,7 @@ whether or not internet access to the portal is on, as long as the server PC has
 
 ## Students
 
-- The super admin and accountants add and edit students under **Students**. Only the super admin can delete a record, and only
+- The super admin and accountants add and edit students under **Students**, **All students**. Only the super admin can delete a record, and only
   while it has no attendance, marks, fees or certificates.
 - **Import from Excel** reads a CSV file, shows what it understood and adds everyone or nobody. Students whose admission
   number is already in the portal are left as they are, so a longer version of the same list can be imported later.
@@ -191,7 +191,7 @@ whether or not internet access to the portal is on, as long as the server PC has
 
 ## Remarks
 
-- Teachers write remarks about the students they teach under **Remarks**. Each remark is either for the school only or shared
+- Teachers write remarks about the students they teach under **Exams**, **Remarks**. Each remark is either for the school only or shared
   with the student and the parents, who find it on their overview. The school's own remarks never appear there.
 - Everyone who teaches the student, and the super admin, can read all of them. A remark is not edited. Its writer or the super
   admin can delete it. The super admin finds the remarks on the student's record.
@@ -208,7 +208,7 @@ whether or not internet access to the portal is on, as long as the server PC has
 
 ## Substitutes
 
-- **Timetable**, **Substitutes** lists the lessons of every teacher on approved leave that day. The super admin chooses a free teacher
+- **Staff**, **Substitutes** lists the lessons of every teacher on approved leave that day. The super admin chooses a free teacher
   for each, or presses **Suggest substitutes**, which prefers those who teach the class and have the fewest lessons, and then saves.
 - A teacher who only called in the morning is added with **Mark as away**, which records one day of approved leave.
 - A notice tells the super admin when a lesson later today has no teacher. For half a day of leave choose the lessons yourself,
@@ -219,7 +219,7 @@ whether or not internet access to the portal is on, as long as the server PC has
 
 ## Parent-teacher meetings
 
-- The super admin adds a day under **Exams**, **Parent-teacher meetings**, with the hours, the minutes for each parent and the classes.
+- The super admin adds a day under **Teaching**, **Parent-teacher meetings**, with the hours, the minutes for each parent and the classes.
   Every teacher of those classes then has times to book.
 - Parents find it on their overview and book one time with each teacher of their child, until the day before. They can move or
   cancel it, and cannot be with two teachers at once. Teachers on approved leave that day cannot be booked.
@@ -304,7 +304,7 @@ whether or not internet access to the portal is on, as long as the server PC has
 - A transfer certificate marks the student as having left. It warns about unpaid fees but does not stop.
 - Each kind has its own numbers, starting again every year, such as TC/2027/001. A certificate keeps the details it was
   given with. Only the super admin can cancel one, which keeps it on record and puts a transferred student back.
-- Add the school's logo and affiliation number under **Website**, **Edit school details**.
+- Add the school's logo and affiliation number under **School**, **School details**.
 - All PDFs, receipts included, use a Latin typeface. Names in other scripts do not print correctly on them.
 
 ## Parent accounts
@@ -336,7 +336,7 @@ whether or not internet access to the portal is on, as long as the server PC has
 - **Website** in the admin screens holds notices, events, photo albums, the home page photo and the school's details.
   Turn off **Show on the website** to keep something as a draft.
 - Photos are scaled down in the browser before they are sent, which also removes their GPS position.
-- Applications from the website arrive under **Admissions**, where the super admin and accountants can open the documents,
+- Applications from the website arrive under **Students**, **Admissions**, where the super admin and accountants can open the documents,
   set a status and keep a private note. Only the super admin can delete one.
 - From the internet, one connection can send 5 applications an hour and the school accepts 300 a day. The school network
   has no limit, so the office can enter walk-in applications on the same form.
