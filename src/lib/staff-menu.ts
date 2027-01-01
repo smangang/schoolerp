@@ -23,6 +23,7 @@ const STUDENTS = {
     { href: '/admin/students/accounts', label: 'Sign-in accounts' },
     { href: '/admin/students/id-cards', label: 'ID cards' },
     { href: '/admin/students/certificates', label: 'Certificates' },
+    { href: '/admin/students/merit', label: 'Merit students' },
   ],
 }
 const FEES = {
@@ -55,6 +56,7 @@ const MENUS: Partial<Record<AppRole, MenuItem[]>> = {
         { href: '/admin/website/details', label: 'School details' },
         { href: '/admin/website', label: 'Website' },
         { href: '/admin/settings/colours', label: 'Colours' },
+        { href: '/admin/settings/certificates', label: 'Certificate designs' },
         { href: '/admin/settings/internet', label: 'Internet access' },
         { href: '/admin/settings/backups', label: 'Backups' },
         { href: '/admin/setup', label: 'Setup checklist' },

@@ -2,7 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { buttonVariants } from '@/components/ui/button'
-import { CERTIFICATE_LABEL, letter, transferLines } from '@/lib/certificates'
+import { wordingLines } from '@/lib/certificate-design'
+import { CERTIFICATE_LABEL, transferLines } from '@/lib/certificates'
 import { formatDate } from '@/lib/dates'
 import { getSession } from '@/lib/session'
 import { getCertificate } from '../data'
@@ -25,9 +26,10 @@ export default async function CertificatePage({ params }: { params: Promise<{ ce
           <dl className="divide-y">
             {transferLines(details).map(({ label, value }) => <div key={label} className="grid gap-x-6 px-4 py-2 sm:grid-cols-2"><dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 break-words">{value || <span className="text-muted-foreground">Left empty</span>}</dd></div>)}
           </dl>
-        ) : <div className="space-y-4 px-5 py-4">{letter(type, details).map((text) => <p key={text}>{text}</p>)}</div>}
+        ) : <div className="space-y-4 px-5 py-4">{wordingLines(certificate.design.wording, details, certificate.issued_date).map(({ text, large }, i) => <p key={i} className={large ? 'text-xl font-bold' : undefined}>{text}</p>)}</div>}
       </div>
       <a href={`/admin/students/certificates/${id}/pdf`} target="_blank" className={buttonVariants({ className: 'mt-6' })}>Print certificate</a>
+      {certificate.batch && <p className="mt-4"><Link href={`/admin/students/certificates?batch=${certificate.batch}`} className="text-primary underline underline-offset-4">See all that were made together</Link></p>}
       {session?.role === 'super_admin' && !certificate.cancelled_at && <CancelCertificate id={id} transfer={type === 'TC'} />}
     </main>
   )

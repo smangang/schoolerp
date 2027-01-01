@@ -47,6 +47,7 @@ export default async function YearPage({ params }: { params: Promise<{ year: str
             </p>
             {admin && (report.published_at || (!waiting.length && total === 100 && sections.length > 0)) && <PublishYear year={id} name={year.name} published={Boolean(report.published_at)} incomplete={incomplete} />}
           </div>
+          {report.published_at && session?.role !== 'teacher' && <p className="mb-8"><Link href={`/admin/students/merit?year=${id}`} className="text-primary underline underline-offset-4">Merit students and their certificates</Link></p>}
           <h2 className="mb-3 text-xl font-bold">Exams that count</h2>
           <ul className="mb-8 divide-y rounded-lg border bg-card">
             {counted.map((exam) => (

@@ -11,6 +11,7 @@ import { dueLabel } from '@/lib/homework'
 import { getSession } from '@/lib/session'
 import { STUDENT_STATUS_LABEL } from '@/lib/students'
 import { className, getChild, getChildExams, getChildResult, getMeetings, getRemarks, getUnpaid } from '../data'
+import { getRanks, rankText } from '@/app/admin/students/[id]/ranks-data'
 import { getChildHomework } from '../homework-list'
 import { getChildQuizzes } from '../quiz-data'
 
@@ -36,8 +37,8 @@ export default async function ChildPage({ params }: { params: Promise<{ id: stri
   const here = child.status === 'Active'
   // Fees are between the school and the parents.
   const parent = (await getSession())?.role === 'parent'
-  const [year, bills, exams, homework, quizzes, remarks, meetings, holidays] = await Promise.all([
-    getYearAttendance(child.id), parent ? getUnpaid(child.id) : [], getChildExams(child.id), here ? getChildHomework(child, { size: SHOWN }) : null, here ? getChildQuizzes(child) : null, getRemarks(child.id), parent ? getMeetings(child.id) : [], getHolidays(),
+  const [year, bills, exams, homework, quizzes, remarks, meetings, holidays, ranks] = await Promise.all([
+    getYearAttendance(child.id), parent ? getUnpaid(child.id) : [], getChildExams(child.id), here ? getChildHomework(child, { size: SHOWN }) : null, here ? getChildQuizzes(child) : null, getRemarks(child.id), parent ? getMeetings(child.id) : [], getHolidays(), getRanks(child.id),
   ])
   const latest = exams[0]
   const result = latest && (await getChildResult(latest.id, child.id))
@@ -49,6 +50,7 @@ export default async function ChildPage({ params }: { params: Promise<{ id: stri
   const away = year.days.find(({ status, date }) => status !== 'Present' && date !== now)
   const overdue = sum(bills.filter(({ due_date }) => due_date < now).map(({ balance }) => balance))
   const untried = quizzes?.rows.filter(({ tries }) => !tries) ?? []
+  const merit = ranks.find((row) => row.merit)
   const base = `/family/${child.id}`
   return (
     <main className="mx-auto max-w-3xl px-4 pt-6 pb-16 sm:px-6">
@@ -62,6 +64,7 @@ export default async function ChildPage({ params }: { params: Promise<{ id: stri
           <div className="min-w-0">
             <h1 className="text-2xl leading-tight font-bold break-words sm:text-3xl">{child.full_name}</h1>
             <p className="text-lg">{className(child)}</p>
+            {merit && <p className="mt-2 inline-block rounded-md bg-signal px-3 py-1 font-semibold text-signal-foreground">Merit student {merit.year}{merit.rank && `, rank ${merit.rank}`}</p>}
             <p className="mt-2 text-lg font-bold">{here ? (mark ? TODAY[mark] : holiday ? `Holiday today: ${holiday.name}` : 'Not marked yet today') : STUDENT_STATUS_LABEL[child.status]}</p>
           </div>
         </div>
@@ -114,6 +117,7 @@ export default async function ChildPage({ params }: { params: Promise<{ id: stri
         )}
         <Part title="Results" href={`${base}/results`} more="Open results">
           {result ? <p>{latest.name}: {outcome(result.student)}{!result.student.missing && result.student.maximum > 0 && `, ${percent(result.student.total, result.student.maximum)}%`}</p> : <p>No results yet</p>}
+          {ranks.filter(({ rank }) => rank).map((row) => <p key={row.year} className="text-muted-foreground">{row.year}: {rankText(row)}</p>)}
         </Part>
       </div>
     </main>
