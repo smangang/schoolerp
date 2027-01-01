@@ -11,7 +11,7 @@ import { getWhatsAppKeys } from '@/lib/whatsapp-sender'
 
 const REFUSED = { error: 'The change was not saved. Sign in again and retry.' }
 const NO_KEYS = { error: 'Save the WhatsApp access first.' }
-const STATUS_COLUMN: Record<MessageKind, string> = { absence: 'whatsapp_template_status', fees: 'whatsapp_fee_template_status' }
+const STATUS_COLUMN: Record<MessageKind, string> = { absence: 'whatsapp_template_status', fees: 'whatsapp_fee_template_status', notice: 'whatsapp_notice_template_status' }
 const isKind = (kind: unknown): kind is MessageKind => typeof kind === 'string' && Object.hasOwn(TEMPLATES, kind)
 const mayTest = createRateLimit(5, 10 * 60_000)
 
@@ -29,6 +29,7 @@ async function save(changes: Record<string, unknown>, done: string): Promise<Act
   }
   revalidatePath('/attendance', 'layout')
   revalidatePath('/fees', 'layout')
+  revalidatePath('/messages', 'layout')
   return { done }
 }
 
@@ -59,11 +60,11 @@ export async function saveAccess(form: FormData): Promise<ActionOutcome> {
     const { data } = await graph<{ data: { id: string; display_phone_number: string; verified_name?: string }[] }>(token, `/${accountId}/phone_numbers?fields=id,display_phone_number,verified_name&limit=100`)
     const number = data.find(({ id }) => id === phoneId)
     if (!number) return { error: 'This account has no number with that phone number ID. Copy both IDs again.' }
-    const [absence, fees] = await Promise.all([getTemplate(keys, 'absence'), getTemplate(keys, 'fees')])
+    const [absence, fees, notice] = await Promise.all([getTemplate(keys, 'absence'), getTemplate(keys, 'fees'), getTemplate(keys, 'notice')])
     return await save({
       whatsapp_phone_id: phoneId, whatsapp_account_id: accountId, whatsapp_token: sealSecret(token), whatsapp_error: null,
       whatsapp_number: [number.display_phone_number, number.verified_name].filter(Boolean).join(', ').slice(0, 200),
-      whatsapp_template_status: absence?.status ?? null, whatsapp_fee_template_status: fees?.status ?? null, ...(absence?.status !== 'APPROVED' && { whatsapp_enabled: false }),
+      whatsapp_template_status: absence?.status ?? null, whatsapp_fee_template_status: fees?.status ?? null, whatsapp_notice_template_status: notice?.status ?? null, ...(absence?.status !== 'APPROVED' && { whatsapp_enabled: false }),
     }, 'WhatsApp access saved.')
   } catch (error) {
     return explain('Trying the WhatsApp access', error)

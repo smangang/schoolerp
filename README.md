@@ -172,6 +172,18 @@ Everyone lands on their own dashboard after signing in. Figures lead to the scre
 - Meta charges the school for each message. A new account can write to 250 different people in 24 hours; Meta raises this later.
 - With the school's own domain, the portal can also show which messages were delivered and read.
 
+### WhatsApp lists
+
+- **WhatsApp lists** (for the super admin under **School**, for the accountant under **Students**) has a list for everyone, all students and parents,
+  all staff, teaching staff, non-teaching staff, and each class. The lists follow the student and staff records by themselves.
+- Students are reached at their parents' number. Each number is on a list once, also when a parent has several children there.
+- The accountant uses the lists of students and parents and of the classes. Only the super admin writes to staff.
+- **Send a notice** writes to a whole list through Meta's Cloud API. It needs the WhatsApp access above and Meta's approval of the wording for
+  notices. Messages that have not gone out yet can be stopped. What is left over after 3 days is not sent.
+- **Save contacts** needs no access from Meta. Open the file on the school's phone, then make a broadcast list or group in the WhatsApp app. The
+  portal cannot make these in the app or keep them up to date there.
+- To leave a person out, turn off the messages on the student's record or untick **Gets WhatsApp notices from the school** on the staff record.
+
 ## Timetable
 
 - The super admin first sets the **Period times**, which are the same for every class. A gap between two periods is a break.

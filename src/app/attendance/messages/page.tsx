@@ -12,7 +12,7 @@ import { AccessForm, ReportSettings, TemplateCheck, TestMessage, WhatsAppSwitch 
 
 export const metadata: Metadata = { title: 'WhatsApp messages' }
 const SHOWN = 200
-const KIND: Record<MessageKind, string> = { absence: 'Absent', fees: 'Fee reminder' }
+const KIND: Record<MessageKind, string> = { absence: 'Absent', fees: 'Fee reminder', notice: 'Notice' }
 const link = 'text-primary underline underline-offset-4'
 
 interface Row extends MessageState { id: string; kind: MessageKind; recipient: string; day: string; sent_at: string | null; students: { id: string; full_name: string; classes: { name: string }; sections: { section_name: string } | null } }
@@ -28,7 +28,8 @@ export default async function MessagesPage() {
   return (
     <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6">
       <Link href="/attendance" className={link}>Attendance</Link>
-      <h1 className="mt-3 mb-6 text-3xl font-bold">WhatsApp messages</h1>
+      <h1 className="mt-3 text-3xl font-bold">WhatsApp messages</h1>
+      <p className="mb-6 text-muted-foreground">About absence and fees. Notices to a class, the staff or everyone are under <Link href="/messages" className={link}>WhatsApp lists</Link>.</p>
       <div className={role === 'super_admin' ? 'grid items-start gap-x-14 gap-y-10 md:grid-cols-[1fr_22rem]' : undefined}>
         <div className="space-y-8">
           {days.length ? days.map((day) => (
@@ -53,18 +54,19 @@ export default async function MessagesPage() {
   )
 }
 
-interface Saved { whatsapp_enabled: boolean; whatsapp_phone_id: string | null; whatsapp_account_id: string | null; has_whatsapp_app_secret: boolean; whatsapp_number: string | null; whatsapp_template_status: string | null; whatsapp_fee_template_status: string | null; whatsapp_error: string | null }
+interface Saved { whatsapp_enabled: boolean; whatsapp_phone_id: string | null; whatsapp_account_id: string | null; has_whatsapp_app_secret: boolean; whatsapp_number: string | null; whatsapp_template_status: string | null; whatsapp_fee_template_status: string | null; whatsapp_notice_template_status: string | null; whatsapp_error: string | null }
 const STATUS: Record<string, string> = { APPROVED: 'Approved by Meta', PENDING: 'Waiting for Meta', REJECTED: 'Not approved by Meta' }
 
 async function Settings() {
   const [{ data, error }, keys, gateway, school] = await Promise.all([
-    (await createClient()).from('system_settings').select('whatsapp_enabled, whatsapp_phone_id, whatsapp_account_id, has_whatsapp_app_secret, whatsapp_number, whatsapp_template_status, whatsapp_fee_template_status, whatsapp_error').single<Saved>(),
+    (await createClient()).from('system_settings').select('whatsapp_enabled, whatsapp_phone_id, whatsapp_account_id, has_whatsapp_app_secret, whatsapp_number, whatsapp_template_status, whatsapp_fee_template_status, whatsapp_notice_template_status, whatsapp_error').single<Saved>(),
     getWhatsAppKeys(), getGatewayState(), getSchoolName(),
   ])
   if (error) throw new Error(`Reading the WhatsApp settings failed: ${error.message}`)
   const wordings = [
     { kind: 'absence', title: 'Wording for absence', status: data.whatsapp_template_status },
     { kind: 'fees', title: 'Wording for fee reminders', status: data.whatsapp_fee_template_status },
+    { kind: 'notice', title: 'Wording for notices', status: data.whatsapp_notice_template_status },
   ] as const
   return (
     <aside className="space-y-10">
@@ -88,6 +90,7 @@ async function Settings() {
           {keys ? <TemplateCheck kind={kind} status={status} /> : <p className="text-muted-foreground">Save the access first, then send this to Meta for approval.</p>}
           {keys && status === 'APPROVED' && <div className="mt-6"><TestMessage kind={kind} /></div>}
           {kind === 'fees' && status === 'APPROVED' && <p className="mt-4">Send reminders under <Link href="/fees/reminders" className={link}>Fees, Reminders</Link>.</p>}
+          {kind === 'notice' && status === 'APPROVED' && <p className="mt-4">Send notices from the <Link href="/messages" className={link}>WhatsApp lists</Link>.</p>}
         </section>
       ))}
       <section aria-labelledby="reports">

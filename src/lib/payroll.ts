@@ -25,7 +25,7 @@ export const staffNo = (no: number) => `ST${String(no).padStart(3, '0')}`
 export interface Employee {
   id: string; employee_no: number; profile_id: string | null; full_name: string; kind: StaffKind; job_title: string; contract: Contract
   joined_on: string; left_on: string | null; phone: string | null; address: string | null; birth_date: string | null; qualification: string | null; emergency_contact: string | null
-  bank_name: string | null; bank_account: string | null; bank_ifsc: string | null; pan: string | null; uan: string | null; pf: boolean; pt: boolean; note: string | null
+  bank_name: string | null; bank_account: string | null; bank_ifsc: string | null; pan: string | null; uan: string | null; pf: boolean; pt: boolean; whatsapp_off: boolean; note: string | null
 }
 export type EmployeeInput = Omit<Employee, 'id' | 'employee_no'>
 
@@ -59,7 +59,7 @@ export function checkEmployee(form: FormData, now = today()): { value: EmployeeI
   return { value: {
     full_name, kind, job_title, contract, joined_on, left_on: left_on || null, birth_date: birth_date || null, phone: phone || null, profile_id: profile_id || null,
     address: text('address') || null, qualification: text('qualification') || null, emergency_contact: text('emergency_contact') || null, bank_name: text('bank_name') || null,
-    bank_account: bank_account || null, bank_ifsc: bank_ifsc || null, pan: pan || null, uan: uan || null, pf, pt: form.get('pt') === 'on', note: text('note') || null,
+    bank_account: bank_account || null, bank_ifsc: bank_ifsc || null, pan: pan || null, uan: uan || null, pf, pt: form.get('pt') === 'on', whatsapp_off: form.get('whatsapp') !== 'on', note: text('note') || null,
   } }
 }
 

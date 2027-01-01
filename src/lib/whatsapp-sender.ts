@@ -21,10 +21,10 @@ export async function getWhatsAppKeys(): Promise<(WhatsAppKeys & { appSecret: st
 /** Meta shows this to prove that it calls for this school. Always the same on one PC, so it need not be stored. */
 export const verifyToken = () => createHmac('sha256', process.env.SETTINGS_ENCRYPTION_KEY ?? '').update('whatsapp verify token').digest('hex').slice(0, 32)
 
-interface Job { id: string; kind: MessageKind; student: string; class_name: string; day: string; amount: number | null; since: string | null; phones: string[] }
+interface Job { id: string; kind: MessageKind; student: string; class_name: string; day: string; amount: number | null; since: string | null; phones: string[]; words: string | null }
 
-const valuesFor = (school: string, { kind, student, class_name, day, amount, since }: Job) =>
-  kind === 'fees' ? [school, money(amount ?? 0), student, class_name, formatDate(since ?? day)] : [school, student, class_name, formatDate(day)]
+const valuesFor = (school: string, { kind, student, class_name, day, amount, since, words }: Job) =>
+  kind === 'notice' ? [school, words ?? ''] :  kind === 'fees' ? [school, money(amount ?? 0), student, class_name, formatDate(since ?? day)] : [school, student, class_name, formatDate(day)]
 
 /** Sends every message that is due. Runs once a minute. */
 export async function sendWhatsApp(): Promise<void> {
@@ -77,7 +77,7 @@ export async function sendWhatsApp(): Promise<void> {
       await change('outbound_queue', job.id, { status: 'Sent', claimed_at: null, recipient: to, message_id, sent_at: new Date().toISOString(), error: null })
       sent++
     }
-    const problem = stopped.all ?? stopped.absence ?? stopped.fees ?? null
+    const problem = stopped.all ?? stopped.absence ?? stopped.fees ?? stopped.notice ?? null
     const known = keys?.error ?? null
     if (problem ? problem !== known : known && sent) await change('system_settings', null, { whatsapp_error: problem })
     if (stopped.all) return
