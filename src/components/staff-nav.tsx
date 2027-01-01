@@ -31,15 +31,16 @@ export function StaffNav({ menu }: { menu: MenuItem[] }) {
 
   return (
     <nav ref={nav} aria-label="Portal" className="relative mx-auto max-w-5xl px-4 sm:px-6">
-      <ul className="flex flex-wrap gap-x-5 md:gap-x-7">
+      {/* Close together on small screens, where the admin’s eight items take two lines instead of three. */}
+      <ul className="flex flex-wrap gap-x-2.5 sm:gap-x-4 lg:gap-x-7">
         {menu.map((item, index) => {
           if (!('links' in item)) return <li key={item.label}><Link href={item.href} aria-current={item.href === current ? 'page' : undefined} className={tab(item.href === current)}>{item.label}</Link></li>
           const { label, links } = item, expanded = open === label, id = `menu-${label.toLowerCase()}`
           return (
             // On a narrow screen the list is as wide as the bar and opens below all of it, so it never leaves the screen.
             <li key={label} className="md:relative" onBlur={(event) => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpened(null) }}>
-              <button type="button" aria-expanded={expanded} aria-controls={id} onClick={() => setOpened(expanded ? null : { label, path })} className={cn(tab(links.some(({ href }) => href === current)), 'flex items-center gap-1', expanded && 'border-signal')}>
-                {label}<ChevronDown aria-hidden className={cn('size-4 transition-transform motion-reduce:transition-none', expanded && 'rotate-180')} />
+              <button type="button" aria-expanded={expanded} aria-controls={id} onClick={() => setOpened(expanded ? null : { label, path })} className={cn(tab(links.some(({ href }) => href === current)), 'flex items-center gap-0.5 sm:gap-1', expanded && 'border-signal')}>
+                {label}<ChevronDown aria-hidden className={cn('size-3.5 transition-transform sm:size-4 motion-reduce:transition-none', expanded && 'rotate-180')} />
               </button>
               <ul id={id} hidden={!expanded} className={cn('absolute inset-x-4 top-full z-50 rounded-b-lg border bg-card py-2 text-foreground shadow-lg md:inset-x-auto md:w-64', index >= menu.length - 2 && menu.length > 6 ? 'md:right-0' : 'md:-left-4')}>
                 {links.map(({ href, label }) => (

@@ -1114,6 +1114,18 @@ select pg_temp.act_as(null, 'anon');
 select pg_temp.check_refused('visitor reads ranks', 'select * from student_ranks(gen_random_uuid())');
 select pg_temp.check_refused('visitor reads designs', 'select * from certificate_designs');
 
+-- Dashboards and reports
+select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
+select pg_temp.check_count('clerk gets the money report', $$select 1 where money_report(app.school_today() - 400, app.school_today()) is not null and dues_report() is not null and students_report(app.school_today() - 400, app.school_today()) is not null$$, 1);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_count('teacher gets no money report', $$select 1 where money_report(app.school_today() - 400, app.school_today()) is not null or dues_report() is not null or students_report(app.school_today() - 400, app.school_today()) is not null$$, 0);
+select pg_temp.check_count('teacher gets attendance of own sections only', $$select 1 from jsonb_array_elements(attendance_report(app.school_today() - 400, app.school_today()) -> 'sections') s where not exists (select 1 from attendance_overview(app.school_today()) o where o.class_name || ' ' || o.section_name = s ->> 'name')$$, 0);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
+select pg_temp.check_count('parent gets no reports', $$select 1 where money_report(app.school_today() - 400, app.school_today()) is not null or dues_report() is not null or students_report(app.school_today() - 400, app.school_today()) is not null or jsonb_array_length(attendance_report(app.school_today() - 400, app.school_today()) -> 'days') > 0 or jsonb_array_length(exam_report(app.school_today() - 400, app.school_today())) > 0$$, 0);
+select pg_temp.act_as(null, 'anon');
+select pg_temp.check_refused('visitor asks for a report', 'select attendance_report(current_date, current_date)');
+select pg_temp.check_refused('visitor asks for exam averages', 'select exam_report(current_date, current_date)');
+
 select pg_temp.act_as('00000000-0000-0000-0000-000000000007');
 select pg_temp.check_count('former admin sees no settings', 'select id from system_settings', 0);
 select pg_temp.check_count('former admin sees no students', 'select * from students', 0);

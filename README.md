@@ -4,7 +4,7 @@ A school portal that runs on a Windows PC in the school, works without internet,
 the admin screen. The full specification is in [school-erp-windows-cloudflare-prd.md](school-erp-windows-cloudflare-prd.md).
 Built so far: phase 1 (server stack, database, sign-in, internet gateway), phase 2 (public website and admissions), and
 staff accounts, class setup, student records, attendance, the timetable, homework, practice quizzes, teachers' remarks, staff leave, substitute teachers, parent-teacher meetings, exams, and parent and student accounts from phase 3, and phase 4 (fees with printed
-receipts, expenses, ID cards and certificates).
+receipts, expenses, ID cards and certificates), with a dashboard for every role and reports for meetings.
 From phase 5: daily backups with a locked copy in the cloud, online fee payment, and WhatsApp messages about absence and overdue fees.
 
 ## Set up on Windows
@@ -16,7 +16,7 @@ From phase 5: daily backups with a locked copy in the cloud, online fee payment,
    school network could.
 4. Work through **Set up your school**. The list says what the portal still needs, from the school's address to the first backup, and floats
    over every screen of the super admin until all steps are complete and **Finish setup** is pressed. Steps a school does not need, such as
-   the timetable, can be marked **Not needed**. Afterwards the list is at the end of the **Today** page.
+   the timetable, can be marked **Not needed**. Afterwards the list is at the end of the **Dashboard**.
 5. Copy the `.env` file somewhere safe. This PC's database and the saved tunnel token cannot be opened without it. A backup can.
 
 If other devices cannot open `http://<PC address>:3000`, allow Docker Desktop through Windows Firewall for private networks.
@@ -85,10 +85,24 @@ whether or not internet access to the portal is on, as long as the server PC has
 - **Turn off account** closes the portal to someone who has left and keeps their past work.
 - Everyone can change their own password by clicking their name at the top.
 
-## Today
+## Dashboards
 
-- The super admin lands on **Today** after signing in. It shows what waits for a decision, attendance, who is on leave, fees and expenses of
-  the day and the month, and the holidays, exams and meetings of the next 14 days. Every figure leads to the screen it comes from.
+Everyone lands on their own dashboard after signing in. Figures lead to the screen they come from, and every chart can be read as a table.
+
+- **Super admin:** what waits for a decision, attendance today, fees and expenses, charts of money, attendance, unpaid fees, students and the
+  latest published exam, who is on leave, and the holidays, exams and meetings of the next 14 days.
+- **Accountant:** fees and expenses of the day and the month, unpaid fees, and what waits at the office.
+- **Teacher:** today's lessons, homework, leave, and the attendance of their own sections. No money is shown.
+- **Parent and student:** attendance, results by subject and homework of the child. Only parents see fees.
+
+## Reports
+
+- The super admin and the accountant open **Reports**, choose the days, tick the reports and save them as one PDF or Excel file for a meeting.
+- Money, unpaid fees, students, attendance and exam results are ticked at first. They have totals only and name no student, so the file
+  can be shared with the board.
+- **Students who owe fees** lists names and phone numbers. It is for the office, is marked so, and is left out unless it is ticked.
+- Unpaid fees and student numbers are as of today, whatever period is chosen. Only published exams are counted.
+- Money counts only what is in the portal, as under **Fees against expenses**.
 
 ## Classes
 

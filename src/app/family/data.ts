@@ -3,7 +3,9 @@ import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { EXAM, type Exam } from '@/app/exams/data'
 import { isUuid } from '@/lib/admission-form'
+import { today } from '@/lib/dates'
 import type { ExamPaper, ResultRow } from '@/lib/exams'
+import { addDays } from '@/lib/homework'
 import type { StudentStatus } from '@/lib/students'
 import { createClient } from '@/lib/supabase/server'
 import type { YearResults, YearRow, YearSettings } from '@/lib/year-report'
@@ -101,6 +103,14 @@ export interface ChildBill { id: string; title: string; frequency: 'Monthly' | '
 export async function getUnpaid(student: string): Promise<ChildBill[]> {
   const { data, error } = await (await createClient()).from('fee_invoices').select('id, title, frequency, month_year, amount_paid, balance, due_date')
     .eq('student_id', student).gt('balance', 0).order('due_date').order('title').returns<ChildBill[]>()
+  if (error) throw new Error(`Reading a child's bills failed: ${error.message}`)
+  return data
+}
+
+/** Everything billed in the last 12 months, paid or not. */
+export async function getBilled(student: string): Promise<Pick<ChildBill, 'amount_paid' | 'balance' | 'due_date'>[]> {
+  const { data, error } = await (await createClient()).from('fee_invoices').select('amount_paid, balance, due_date')
+    .eq('student_id', student).gte('due_date', addDays(today(), -365)).returns<Pick<ChildBill, 'amount_paid' | 'balance' | 'due_date'>[]>()
   if (error) throw new Error(`Reading a child's bills failed: ${error.message}`)
   return data
 }
