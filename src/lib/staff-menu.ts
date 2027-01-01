@@ -58,6 +58,7 @@ const MENUS: Partial<Record<AppRole, MenuItem[]>> = {
         { href: '/admin/settings/internet', label: 'Internet access' },
         { href: '/admin/settings/backups', label: 'Backups' },
         { href: '/admin/setup', label: 'Setup checklist' },
+        { href: '/admin/settings/demo', label: 'Demo data' },
       ],
     },
   ],

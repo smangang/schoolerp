@@ -1076,6 +1076,22 @@ select pg_temp.check_refused('parent changes the colours', $$update system_setti
 select pg_temp.act_as(null, 'anon');
 select pg_temp.check_count('visitor sees the colours', 'select 1 from school_colors()', 1);
 
+-- Demo data: only the super admin
+select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
+select pg_temp.check_refused('accountant cannot see the demo data page', $$select public.demo_state()$$);
+select pg_temp.check_refused('accountant cannot load demo data', $$select public.load_demo('{}', '{}')$$);
+select pg_temp.check_refused('accountant cannot remove demo data', $$select public.clear_demo('{}')$$);
+select pg_temp.check_refused('accountant cannot read the list of demo records', $$select * from app.demo_items$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_refused('teacher cannot remove demo data', $$select public.clear_demo('{}')$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
+select pg_temp.check_refused('parent cannot load demo data', $$select public.load_demo('{}', '{}')$$);
+select pg_temp.act_as(null, 'anon');
+select pg_temp.check_refused('visitor cannot remove demo data', $$select public.clear_demo('{}')$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_refused('super admin cannot change the list of demo records', $$insert into app.demo_items values ('students', 'x')$$);
+select pg_temp.check_allowed('super admin sees the demo data page', $$select public.demo_state()$$);
+
 select pg_temp.act_as('00000000-0000-0000-0000-000000000007');
 select pg_temp.check_count('former admin sees no settings', 'select id from system_settings', 0);
 select pg_temp.check_count('former admin sees no students', 'select * from students', 0);
