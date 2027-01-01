@@ -1126,6 +1126,80 @@ select pg_temp.act_as(null, 'anon');
 select pg_temp.check_refused('visitor asks for a report', 'select attendance_report(current_date, current_date)');
 select pg_temp.check_refused('visitor asks for exam averages', 'select exam_report(current_date, current_date)');
 
+-- HR and payroll
+reset role;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f1', 'hr@test.local');
+insert into profiles (id, full_name, role) values ('00000000-0000-0000-0000-0000000000f1', 'HR Person', 'hr');
+create function pg_temp.pay_month(back integer) returns date language sql as $$ select (date_trunc('month', app.school_today()) - make_interval(months => back))::date $$;
+create function pg_temp.check_code(label text, statement text, code text) returns void language plpgsql as $$
+begin
+  begin execute statement; exception when others then
+    if sqlstate = code then raise notice 'ok   % (%)', label, code; return; end if;
+    raise;
+  end;
+  raise exception 'FAIL %: was allowed', label;
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000f1');
+select pg_temp.check_count('hr sees no students', 'select * from students', 0);
+select pg_temp.check_count('hr sees no receipts', 'select * from receipts', 0);
+select pg_temp.check_count('hr sees no expenses', 'select * from expenses', 0);
+select pg_temp.check_count('hr reads staff profiles only', $$select 1 from profiles where role in ('parent', 'student')$$, 0);
+select pg_temp.check_count('hr cannot list sign-in accounts', 'select * from staff_accounts()', 0);
+select pg_temp.check_refused('hr makes themself super admin', $$update profiles set role = 'super_admin' where id = '00000000-0000-0000-0000-0000000000f1'$$);
+select pg_temp.check_refused('hr decides leave', $$select decide_leave(gen_random_uuid(), true)$$);
+select pg_temp.check_allowed('hr adds staff', $$insert into employees (id, employee_no, profile_id, full_name, kind, job_title, joined_on, pf) values
+  ('e0000000-0000-0000-0000-000000000001', 1, '00000000-0000-0000-0000-000000000003', 'Teacher', 'Teaching', 'Teacher', '2020-01-01', true),
+  ('e0000000-0000-0000-0000-000000000002', 1, null, 'Driver', 'NonTeaching', 'Driver', pg_temp.pay_month(1) + 9, false)$$);
+select pg_temp.check_refused('hr adds the own record', $$insert into employees (employee_no, profile_id, full_name, kind, job_title, joined_on) values (1, '00000000-0000-0000-0000-0000000000f1', 'HR', 'NonTeaching', 'HR', '2020-01-01')$$);
+select pg_temp.check_refused('a parent account on a staff record', $$insert into employees (employee_no, profile_id, full_name, kind, job_title, joined_on) values (1, '00000000-0000-0000-0000-000000000005', 'X', 'Teaching', 'X', '2020-01-01')$$);
+select pg_temp.check_refused('hr writes a salary past the rules', $$insert into staff_salaries (employee_id, starts, basic) values ('e0000000-0000-0000-0000-000000000001', '2020-01-01', 1)$$);
+select pg_temp.check_allowed('hr sets salaries', $$select set_salary('e0000000-0000-0000-0000-000000000001', pg_temp.pay_month(1), 20000, 0, '[{"name":"House rent","amount":4000}]', '[{"name":"Income tax","amount":500}]'), set_salary('e0000000-0000-0000-0000-000000000002', pg_temp.pay_month(1), 9000, 0, '[]', '[]')$$);
+select pg_temp.check_refused('an allowance below zero', $$select set_salary('e0000000-0000-0000-0000-000000000001', pg_temp.pay_month(1), 20000, 0, '[{"name":"X","amount":-5}]', '[]')$$);
+select pg_temp.check_allowed('hr sets the tax', $$select set_payroll_settings(12, 12, 15000, '[{"from":0,"tax":0},{"from":15000,"tax":200}]', null)$$);
+select pg_temp.check_allowed('hr notes an advance', $$select add_advance('e0000000-0000-0000-0000-0000000000a1', 'e0000000-0000-0000-0000-000000000001', pg_temp.pay_month(1), 2500, 2000, null)$$);
+select pg_temp.check_allowed('hr prepares a month', 'select prepare_payroll(pg_temp.pay_month(1))');
+-- 24000 earned. PF 12% of 15000, tax 200, income tax 500 and 2000 of the advance are held back.
+select pg_temp.check_count('a whole month', $$select 1 from payslips where employee_id = 'e0000000-0000-0000-0000-000000000001' and gross = 24000 and pf = 1800 and pf_employer = 1800 and pt = 200 and net = 19500 and days = 30$$, 1);
+select pg_temp.check_count('from the tenth day on', $$select 1 from payslips where employee_id = 'e0000000-0000-0000-0000-000000000002' and days = extract(day from pg_temp.pay_month(0) - 1) - 9 and net = round(9000 * days / 30)$$, 1);
+select pg_temp.check_allowed('unpaid days', $$select change_payslip((select id from payslips where employee_id = 'e0000000-0000-0000-0000-000000000001'), 3, '[{"name":"Bonus","amount":1000}]', '[]', null)$$);
+select pg_temp.check_count('27 days and a bonus', $$select 1 from payslips where employee_id = 'e0000000-0000-0000-0000-000000000001' and gross = 21600 + 1000 and net = 22600 - 1800 - 200 - 500 - 2000$$, 1);
+select pg_temp.check_code('figures that changed are not sent', 'select submit_payroll(pg_temp.pay_month(1), 1)', 'PY008');
+select pg_temp.check_code('nothing is paid from a draft', $$select pay_salaries(gen_random_uuid(), pg_temp.pay_month(1), array(select id from payslips), app.school_today(), 'Cash', null)$$, 'PY005');
+select pg_temp.check_allowed('hr sends it', 'select submit_payroll(pg_temp.pay_month(1), (select sum(net) from payslips))');
+select pg_temp.check_refused('hr approves', 'select approve_payroll(pg_temp.pay_month(1), (select sum(net) from payslips))');
+select pg_temp.check_code('a payslip that was sent stays', $$select change_payslip((select id from payslips limit 1), 0, '[]', '[]', null)$$, 'PY005');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_count('teacher sees no payslip before approval', 'select * from payslips', 0);
+select pg_temp.check_count('teacher sees no staff records', 'select * from employees', 0);
+select pg_temp.check_refused('teacher sets a salary', $$select set_salary('e0000000-0000-0000-0000-000000000001', pg_temp.pay_month(0), 90000, 0, '[]', '[]')$$);
+select pg_temp.check_count('teacher gets no staff list', 'select 1 where staff_list() is not null', 0);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_allowed('super admin approves', 'select approve_payroll(pg_temp.pay_month(1), (select sum(net) from payslips))');
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000f1');
+select pg_temp.check_refused('hr opens an approved month', 'select reopen_payroll(pg_temp.pay_month(1), null)');
+select pg_temp.check_code('an approved month keeps its salaries', $$select set_salary('e0000000-0000-0000-0000-000000000001', pg_temp.pay_month(1), 1, 0, '[]', '[]')$$, 'PY003');
+select pg_temp.check_allowed('hr pays', $$select pay_salaries('e0000000-0000-0000-0000-0000000000b1', pg_temp.pay_month(1), array(select id from payslips), app.school_today(), 'BankTransfer', 'N1')$$);
+select pg_temp.check_code('nobody is paid twice', $$select pay_salaries(gen_random_uuid(), pg_temp.pay_month(1), array(select id from payslips), app.school_today(), 'Cash', null)$$, 'PY010');
+select pg_temp.check_refused('hr undoes a payment', $$select undo_salary_payment('e0000000-0000-0000-0000-0000000000b1', 'x')$$);
+select pg_temp.check_allowed('the next month', 'select prepare_payroll(pg_temp.pay_month(0))');
+select pg_temp.check_count('only the rest of the advance', $$select 1 from payslip_advances a join payslips p on p.id = a.payslip_id where p.month = pg_temp.pay_month(0) and a.amount = 500$$, 1);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
+select pg_temp.check_count('clerk sees the total as one expense', $$select 1 from expenses where category = 'Salaries' and paid_to = 'Staff' and note like '%2 people'$$, 1);
+select pg_temp.check_count('clerk sees no payslips', 'select * from payslips', 0);
+select pg_temp.check_count('clerk sees no payroll', 'select 1 where payroll_summary() <> ''[]''', 0);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_count('teacher sees the own payslip only', 'select * from payslips', 1);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_code('the payroll keeps its expense', $$select remove_expense((select expense_no from expenses e join payroll_payments p on p.expense_id = e.id), 'x')$$, 'PY001');
+select pg_temp.check_allowed('super admin undoes a payment', $$select undo_salary_payment('e0000000-0000-0000-0000-0000000000b1', 'Wrong account')$$);
+select pg_temp.check_count('the expense goes with it', $$select 1 from expenses e join payroll_payments p on p.expense_id = e.id where e.removed_at is null$$, 0);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
+select pg_temp.check_count('parent sees no payslips', 'select * from payslips', 0);
+select pg_temp.check_refused('parent prepares a payroll', 'select prepare_payroll(pg_temp.pay_month(0))');
+select pg_temp.act_as(null, 'anon');
+select pg_temp.check_refused('visitor reads staff records', 'select * from employees');
+select pg_temp.check_refused('visitor reads the payroll', 'select payroll_summary()');
+
 select pg_temp.act_as('00000000-0000-0000-0000-000000000007');
 select pg_temp.check_count('former admin sees no settings', 'select id from system_settings', 0);
 select pg_temp.check_count('former admin sees no students', 'select * from students', 0);

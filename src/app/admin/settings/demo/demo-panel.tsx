@@ -14,12 +14,12 @@ interface Props {
 }
 
 const LINK = 'text-primary underline underline-offset-4'
-const ROLES: Record<string, string> = { teacher: 'Teachers', accountant: 'Office', parent: 'Parents', student: 'Students' }
+const ROLES: Record<string, string> = { teacher: 'Teachers', accountant: 'Office', hr: 'HR', parent: 'Parents', student: 'Students' }
 const ADDED = [
-  ['People', '40 students in 4 sections, 5 teachers, an accountant, 4 parents and 2 student accounts'],
+  ['People', '40 students in 4 sections, 5 teachers, an accountant, an HR officer, 3 staff without a sign-in, 4 parents and 2 student accounts'],
   ['School days', 'timetable, a month of attendance, leave, a substitute, holidays and a parent-teacher meeting'],
   ['Teaching', 'homework, practice quizzes, remarks, an exam with results, a coming exam and a year report'],
-  ['Money', 'fee amounts, bills paid, part paid and overdue, receipts, an online payment and expenses'],
+  ['Money', 'fee amounts, bills paid, part paid and overdue, receipts, an online payment, expenses, and a paid month of salaries'],
   ['Office', 'admission applications at every stage, certificates and WhatsApp messages that are not really sent'],
   ['Website', 'notices, events and an album, and the school details that are still empty'],
 ]

@@ -36,7 +36,7 @@ export function LeaveForm() {
         <Field id="ends" label="Last day" optional hint="Leave it empty for one day."><Input id="ends" name="ends" type="date" aria-describedby="ends-hint" /></Field>
       </div>
       <label className="flex items-center gap-3"><input type="checkbox" name="half" className="size-5 shrink-0 accent-primary" />Half a day only</label>
-      <Field id="reason" label="Reason" hint="Only the super admin reads it."><Textarea id="reason" name="reason" rows={3} maxLength={500} required aria-describedby="reason-hint" /></Field>
+      <Field id="reason" label="Reason" hint="Only the super admin and HR read it."><Textarea id="reason" name="reason" rows={3} maxLength={500} required aria-describedby="reason-hint" /></Field>
       <Message message={message} />
       <Button disabled={pending}>{pending ? 'Sending…' : 'Ask for leave'}</Button>
     </form>

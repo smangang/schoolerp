@@ -6,6 +6,7 @@ import { mobileEmail, studentEmail } from './sign-in.ts'
 export const DEMO_ACCOUNTS: { key: string; email: string }[] = [
   ...[1, 2, 3, 4, 5].map((n) => ({ key: `teacher${n}`, email: `teacher${n}@demo.invalid` })),
   { key: 'office', email: 'office@demo.invalid' },
+  { key: 'hr', email: 'hr@demo.invalid' },
   ...[1, 2, 3, 4].map((n) => ({ key: `parent${n}`, email: mobileEmail(`100000000${n}`) })),
   ...[1, 2].map((n) => ({ key: `student${n}`, email: studentEmail(`DEMO-00${n}`) })),
 ]

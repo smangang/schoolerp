@@ -3,9 +3,9 @@ import { isDate, today } from './dates.ts'
 import { holidayOn, type Holiday } from './holidays.ts'
 import { addDays } from './homework.ts'
 
-export const LEAVE_KINDS = ['Casual', 'Medical', 'Earned', 'Duty', 'Other'] as const
+export const LEAVE_KINDS = ['Casual', 'Medical', 'Earned', 'Duty', 'Unpaid', 'Other'] as const
 export type LeaveKind = (typeof LEAVE_KINDS)[number]
-export const KIND_LABEL: Record<LeaveKind, string> = { Casual: 'Casual leave', Medical: 'Medical leave', Earned: 'Earned leave', Duty: 'On duty elsewhere', Other: 'Other leave' }
+export const KIND_LABEL: Record<LeaveKind, string> = { Casual: 'Casual leave', Medical: 'Medical leave', Earned: 'Earned leave', Duty: 'On duty elsewhere', Unpaid: 'Leave without pay', Other: 'Other leave' }
 export type LeaveStatus = 'Pending' | 'Approved' | 'Declined' | 'Withdrawn'
 
 /** The database has the same limits. */

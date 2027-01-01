@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { getAttendance, getDues, getExamAverages, getMoney, getStudentNumbers } from '@/app/reports/data'
+import { getMonths } from '@/app/payroll/data'
 import { ChartCard, ChartGrid, Tiles } from '@/components/charts'
 import { isSunday } from '@/lib/attendance'
 import { formatDate } from '@/lib/dates'
@@ -8,6 +9,7 @@ import { monthsBack } from '@/lib/expenses'
 import { getHolidays } from '@/lib/holiday-data'
 import { holidayOn } from '@/lib/holidays'
 import { addDays } from '@/lib/homework'
+import { monthName } from '@/lib/fees'
 import { KIND_LABEL, type LeaveKind } from '@/lib/leave'
 import { attendanceChart, classesChart, duesChart, examChart, moneyChart, spendingChart } from '@/lib/reports'
 import { createClient } from '@/lib/supabase/server'
@@ -24,7 +26,7 @@ interface Away { id: string; kind: LeaveKind; ends: string; half_day: boolean; s
 export async function AdminDashboard({ now }: { now: string }) {
   const supabase = await createClient()
   const number = (table: string) => supabase.from(table).select('id', { count: 'exact', head: true })
-  const [registers, away, pending, uncovered, applications, refunds, settings, recent, day, dues, attendance, students, exams, coming, holidays, demo] = await Promise.all([
+  const [registers, away, pending, uncovered, applications, refunds, settings, recent, day, dues, attendance, students, exams, coming, holidays, demo, payroll] = await Promise.all([
     supabase.rpc('attendance_overview', { day: now }),
     supabase.from('staff_leave').select('id, kind, ends, half_day, staff:profiles!staff_leave_staff_id_fkey(full_name)').eq('status', 'Approved').lte('starts', now).gte('ends', now).order('ends').returns<Away[]>(),
     number('staff_leave').eq('status', 'Pending'),
@@ -34,7 +36,7 @@ export async function AdminDashboard({ now }: { now: string }) {
     supabase.from('system_settings').select('whatsapp_enabled, whatsapp_error').maybeSingle<{ whatsapp_enabled: boolean; whatsapp_error: string | null }>(),
     getMoney({ from: monthsBack(MONTHS, now), to: now }), getMoney({ from: now, to: now }), getDues(),
     getAttendance({ from: addDays(now, -30), to: now }), getStudentNumbers({ from: now, to: now }), getExamAverages({ from: addDays(now, -365), to: now }, 1),
-    getComing(now), getHolidays(), getDemoState(),
+    getComing(now), getHolidays(), getDemoState(), getMonths(),
   ])
   const error = [registers, away, pending, uncovered, applications, refunds, settings].find((result) => result.error)?.error
   if (error) throw new Error(`Reading the dashboard failed: ${error.message}`)
@@ -44,6 +46,7 @@ export async function AdminDashboard({ now }: { now: string }) {
   const wait = (n: number | null, text: (n: number) => string, href: string, link: string) => { if (n) waiting.push({ text: text(n), href, link }) }
   wait(uncovered.data, (n) => `${count(n, 'lesson')} today ${n === 1 ? 'has' : 'have'} no teacher`, '/timetable/cover', 'Choose substitutes')
   wait(pending.count, (n) => `${count(n, 'leave request')} to decide`, '/leave', 'Open Leave')
+  for (const { month, status } of payroll) if (status === 'Submitted') waiting.push({ text: `Payroll of ${monthName(month.slice(0, 7))} to approve`, href: `/payroll/${month.slice(0, 7)}`, link: 'Open the payroll' })
   wait(applications.count, (n) => `${count(n, 'new admission application')}`, '/admin/admissions?status=Inquiry', 'Open Admissions')
   wait(refunds.count, (n) => `${count(n, 'online payment')} with money to give back`, '/fees/online', 'Open Online payments')
   if (settings.data?.whatsapp_enabled && settings.data.whatsapp_error) waiting.push({ text: 'WhatsApp messages are not going out', href: '/attendance/messages', link: 'See why' })

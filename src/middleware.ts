@@ -10,20 +10,23 @@ export const config = { runtime: 'nodejs' }
 
 /** Which role each area needs, most specific first. Row-level security enforces the same in the database. */
 const AREAS: Record<string, string[]> = {
-  '/today': ['super_admin', 'accountant', 'teacher'],
+  '/today': ['super_admin', 'accountant', 'hr', 'teacher'],
+  '/staff': ['super_admin', 'hr'],
+  '/payroll': ['super_admin', 'hr'],
+  '/payslips': ['super_admin', 'accountant', 'hr', 'teacher'],
   '/reports': ['super_admin', 'accountant'],
   '/admin/admissions': ['super_admin', 'accountant'],
   '/admin/students': ['super_admin', 'accountant'],
   '/admin': ['super_admin'],
   '/fees': ['super_admin', 'accountant'],
   '/attendance': ['super_admin', 'accountant', 'teacher'],
-  '/holidays': ['super_admin', 'accountant', 'teacher'],
+  '/holidays': ['super_admin', 'accountant', 'hr', 'teacher'],
   '/homework': ['super_admin', 'teacher'],
   '/quizzes': ['super_admin', 'teacher'],
   '/remarks': ['super_admin', 'teacher'],
   '/meetings': ['super_admin', 'teacher'],
   '/exams': ['super_admin', 'accountant', 'teacher'],
-  '/leave': ['super_admin', 'accountant', 'teacher'],
+  '/leave': ['super_admin', 'accountant', 'hr', 'teacher'],
   '/timetable': ['super_admin', 'accountant', 'teacher'],
   '/family': ['parent', 'student'],
 }

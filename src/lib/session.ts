@@ -2,7 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import { createClient } from './supabase/server'
 
-export type AppRole = 'super_admin' | 'accountant' | 'teacher' | 'parent' | 'student'
+export type AppRole = 'super_admin' | 'accountant' | 'hr' | 'teacher' | 'parent' | 'student'
 
 /** The signed-in person, or null. A deactivated account has no role. */
 export const getSession = cache(async () => {

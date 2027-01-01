@@ -9,6 +9,7 @@ import { chosenFiles, removeFiles, storeFiles } from '@/lib/store-files'
 import { createClient } from '@/lib/supabase/server'
 import type { ActionOutcome } from '@/lib/use-action'
 
+const PAYROLL = { error: 'This expense comes from the payroll. Undo the payment there instead.' }
 const REFUSED = { error: 'The change was not saved. Sign in again and retry.' }
 
 async function clientFor(...roles: string[]) {
@@ -60,6 +61,7 @@ export async function changeExpense(no: number, form: FormData): Promise<ActionO
   const { error } = await supabase.rpc('change_expense', { number: no, ...details(checked.value, [...kept, ...stored.paths]) })
   if (error) {
     await removeFiles(supabase, 'expenses', stored.paths)
+    if (error.code === 'PY001') return PAYROLL
     if (error.code === '42501') return { error: `${expenseNo(no)} can no longer be changed here. Ask the super admin.` }
     console.error('Changing an expense failed:', error.message)
     return REFUSED
@@ -75,6 +77,7 @@ export async function removeExpense(no: number, form: FormData): Promise<ActionO
   const reason = String(form.get('reason') ?? '').trim().slice(0, 200)
   if (!reason) return { error: 'Write why the expense is removed.' }
   const { error } = await supabase.rpc('remove_expense', { number: no, reason })
+  if (error?.code === 'PY001') return PAYROLL
   if (error?.code === 'P0002') return { error: `${expenseNo(no)} is already removed.` }
   if (error) {
     console.error('Removing an expense failed:', error.message)
