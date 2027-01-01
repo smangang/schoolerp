@@ -14,7 +14,7 @@ import { getChild } from '../../data'
 export const metadata: Metadata = { title: 'Attendance' }
 
 const LOOK: Record<AttendanceStatus, string> = {
-  Present: 'bg-card text-open', Absent: 'bg-closed text-white', Late: 'bg-card font-bold text-wait', Excused: 'bg-card font-bold',
+  Present: 'bg-card text-open', Absent: 'bg-closed text-on-status', Late: 'bg-card font-bold text-wait', Excused: 'bg-card font-bold',
 }
 
 export default async function ChildAttendance({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {

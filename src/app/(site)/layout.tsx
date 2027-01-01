@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { ModeSwitch } from '@/components/mode-switch'
 import { getSession } from '@/lib/session'
 import { getSiteInfo } from '@/lib/site'
 
@@ -27,13 +28,14 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
               <li key={href}><Link href={href} className="block py-2 hover:underline hover:underline-offset-4">{label}</Link></li>
             ))}
           </ul>
+          <ModeSwitch className="text-primary" />
           <Link href={session ? '/portal' : '/login'} className="py-2 font-semibold text-primary underline underline-offset-4">
             {session ? 'Open portal' : 'Sign in'}
           </Link>
         </nav>
       </header>
       <main className="flex-1">{children}</main>
-      <footer className="bg-primary text-primary-foreground">
+      <footer className="bg-bar text-bar-foreground">
         <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
           <p className="text-xl font-bold [font-stretch:115%]">{site.school_name}</p>
           <address className="mt-2 space-y-1 not-italic">

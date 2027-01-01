@@ -1057,6 +1057,25 @@ select pg_temp.check_refused('parent ends the setup', 'update system_settings se
 select pg_temp.act_as(null, 'anon');
 select pg_temp.check_refused('visitor reads the setup', 'select setup_progress()');
 
+-- Everyone sees the colours of the school, and only the super admin changes them.
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_allowed('admin chooses own colours', $$update system_settings set color_scheme = 'custom', custom_colors = array['#1d3c8f', null, '#ffffff', null, '#f6c637']$$);
+select pg_temp.check_refused('a colour is a hex code', $$update system_settings set custom_colors = array['#1d3c8f', null, 'red;}', null, null]$$);
+select pg_temp.check_refused('the main colour is needed', $$update system_settings set custom_colors = array[null, '#1d3c8f', null, null, null]$$);
+select pg_temp.check_refused('five places for colours', $$update system_settings set custom_colors = array['#1d3c8f']$$);
+select pg_temp.check_refused('a scheme is a plain name', $$update system_settings set color_scheme = '</style>'$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
+select pg_temp.check_count('clerk sees the colours', $$select 1 from school_colors() where color_scheme = 'custom'$$, 1);
+select pg_temp.check_refused('clerk changes the colours', $$update system_settings set color_scheme = 'plum'$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_count('teacher sees the colours', $$select 1 from school_colors() where color_scheme = 'custom'$$, 1);
+select pg_temp.check_refused('teacher changes the colours', $$update system_settings set color_scheme = 'plum'$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
+select pg_temp.check_count('parent sees the colours', $$select 1 from school_colors() where color_scheme = 'custom'$$, 1);
+select pg_temp.check_refused('parent changes the colours', $$update system_settings set color_scheme = 'plum'$$);
+select pg_temp.act_as(null, 'anon');
+select pg_temp.check_count('visitor sees the colours', 'select 1 from school_colors()', 1);
+
 select pg_temp.act_as('00000000-0000-0000-0000-000000000007');
 select pg_temp.check_count('former admin sees no settings', 'select id from system_settings', 0);
 select pg_temp.check_count('former admin sees no students', 'select * from students', 0);

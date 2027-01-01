@@ -11,10 +11,10 @@ import type { SheetRow } from './page'
 
 type Marks = Record<string, AttendanceStatus>
 const CHOSEN: Record<AttendanceStatus, string> = {
-  Present: 'has-checked:bg-open has-checked:text-white',
-  Absent: 'has-checked:bg-closed has-checked:text-white',
-  Late: 'has-checked:bg-wait has-checked:text-white',
-  Excused: 'has-checked:bg-primary has-checked:text-white',
+  Present: 'has-checked:bg-open has-checked:text-on-status',
+  Absent: 'has-checked:bg-closed has-checked:text-on-status',
+  Late: 'has-checked:bg-wait has-checked:text-on-status',
+  Excused: 'has-checked:bg-primary has-checked:text-primary-foreground',
 }
 
 export function Register({ section, name, day, rows, saved, editable, canClear }: {

@@ -29,14 +29,14 @@ export function FamilyNav({ student, family }: { student: boolean; family: { id:
       {family.length > 1 && (
         <nav aria-label="Children" className="mx-auto flex max-w-5xl flex-wrap gap-2 px-4 pt-2 sm:px-6">
           {family.map((one) => (
-            <Link key={one.id} href={`/family/${one.id}${same(one)}`} aria-current={one.id === id ? 'true' : undefined} className={cn('max-w-full truncate rounded-md border-2 border-primary-foreground px-3 py-1 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-signal', one.id === id ? 'bg-primary-foreground text-primary' : 'hover:bg-white/15')}>{one.name}</Link>
+            <Link key={one.id} href={`/family/${one.id}${same(one)}`} aria-current={one.id === id ? 'true' : undefined} className={cn('max-w-full truncate rounded-md border-2 border-bar-foreground px-3 py-1 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-signal', one.id === id ? 'bg-bar-foreground text-bar' : 'hover:bg-current/15')}>{one.name}</Link>
           ))}
         </nav>
       )}
       <nav aria-label="Portal" className="mx-auto flex max-w-5xl flex-wrap gap-x-5 px-4 sm:px-6">
         {pages(child).map(({ path, label }) => {
           const current = (page ? `/${page}` : '') === path
-          return <Link key={path} href={`/family/${id}${path}`} aria-current={current ? 'page' : undefined} className={cn('border-b-4 py-2 outline-none hover:border-primary-foreground/50 focus-visible:border-signal', current ? 'border-primary-foreground font-bold' : 'border-transparent')}>{label}</Link>
+          return <Link key={path} href={`/family/${id}${path}`} aria-current={current ? 'page' : undefined} className={cn('border-b-4 py-2 outline-none hover:border-bar-foreground/50 focus-visible:border-signal', current ? 'border-bar-foreground font-bold' : 'border-transparent')}>{label}</Link>
         })}
       </nav>
     </>
