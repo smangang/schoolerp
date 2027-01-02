@@ -53,3 +53,10 @@ test('only teaching adds to the experience of a teacher', () => {
   assert.deepEqual(d.experience({ kind: 'NonTeaching', ...person }, jobs, now), { total: 48, here: 24 })
   assert.equal(d.experience({ kind: 'Teaching', joined_on: '2027-06-01', left_on: null }, [], now).total, 0)
 })
+
+test('papers are named by what they are', () => {
+  const paths = ['e/marksheet-1.pdf', 'e/certificate-2.jpg', 'e/marksheet-3.png', 'e/4.pdf']
+  assert.deepEqual(d.paperLabels('staff_education', paths).map(({ label }) => label), ['Certificate', 'Marksheet 1', 'Marksheet 2', 'File'])
+  assert.deepEqual(d.papersOf(paths, 'marksheet'), ['e/marksheet-1.pdf', 'e/marksheet-3.png'])
+  assert.deepEqual(d.paperLabels('staff_jobs', ['e/letter-1.pdf']), [{ name: 'letter-1.pdf', label: 'Experience letter' }])
+})

@@ -19,6 +19,8 @@ test('files are limited in number and size', () => {
   const file = (mb: number) => ({ name: 'a.pdf', size: mb * 1024 * 1024 })
   assert.equal(checkFiles([file(1), file(10)]), null)
   assert.match(checkFiles([file(11)])!, /a\.pdf is larger/)
+  assert.equal(checkFiles([file(1)], 0, 1024 * 1024), null)
+  assert.match(checkFiles([file(1.1)], 0, 1024 * 1024)!, /larger than 1 MB/)
   assert.match(checkFiles([file(9), file(9), file(9)])!, /together/)
   assert.match(checkFiles([file(1), file(1)], 4)!, /up to 5/)
 })

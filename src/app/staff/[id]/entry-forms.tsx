@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import type { StaffKind } from '@/lib/payroll'
 import { randomId } from '@/lib/random-id'
-import { DOCUMENT_LABEL, documentKinds, EDUCATION, EDUCATION_LABEL, type DocumentKind, type Education, type EducationLevel, type Job, type StaffDocument } from '@/lib/staff-details'
+import { DOCUMENT_LABEL, documentKinds, EDUCATION, EDUCATION_LABEL, paperLabels, PAPER_HINT, PAPER_RULES, PAPERS, papersOf, type PaperTable, type DocumentKind, type Education, type EducationLevel, type Job, type StaffDocument } from '@/lib/staff-details'
 import { useAction, type ActionOutcome } from '@/lib/use-action'
 import { removeEntry, saveDocument, saveEducation, saveJob, type EntryTable } from './entry-actions'
 
@@ -68,6 +68,38 @@ function Entry({ employee, table, saved, name, cells, columns, add, save, prepar
 
 const pair = 'grid gap-5 sm:grid-cols-2'
 
+/** The two lists of files that belong to a qualification or an earlier job. */
+function usePapers(table: PaperTable, saved: string[] = []) {
+  const [first, second] = Object.keys(PAPERS[table])
+  const one = useFiles(papersOf(saved, first), PAPER_RULES, first), two = useFiles(papersOf(saved, second), PAPER_RULES, second)
+  return {
+    lists: [one, two],
+    prepare: async (data: FormData) => {
+      if (![one, two].some(({ kept, files }) => kept.length + files.length)) return table === 'staff_jobs' ? 'Attach the experience letter or a certificate.' : 'Attach the certificate or a marksheet.'
+      return (await one.addTo(data)) ?? two.addTo(data)
+    },
+    onSaved: () => { one.setFiles([]); two.setFiles([]) },
+  }
+}
+
+function Papers({ id, table, employee, lists, pending }: { id: string; table: PaperTable; employee: string; lists: ReturnType<typeof useFiles>[]; pending: boolean }) {
+  return (
+    <fieldset>
+      <legend className="font-semibold">Papers, at least one file</legend>
+      <div className={`${pair} mt-2 items-start`}>
+        {Object.entries(PAPERS[table]).map(([slot, label], i) => (
+          <div key={slot} className="min-w-0 space-y-3"><FilePicker id={`${id}-${slot}`} list={lists[i]} label={label} required hint={PAPER_HINT} folder={`/staff/${employee}/files`} pending={pending} /></div>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+/** The links in a table, or that nothing is attached yet. */
+export const PaperLinks = ({ employee, table, paths }: { employee: string; table: PaperTable; paths: string[] }) => paths.length ? (
+  <span className="flex flex-col items-start">{paperLabels(table, paths).map(({ name, label }) => <a key={name} href={`/staff/${employee}/files/${name}`} target="_blank" className="text-primary underline underline-offset-4">{label}</a>)}</span>
+) : <span className="font-semibold text-wait">Not attached</span>
+
 function EducationFields({ id, saved }: { id: string; saved?: Education }) {
   const [level, setLevel] = useState<EducationLevel | ''>(saved?.level ?? '')
   const school = level === 'ClassX' || level === 'ClassXII', test = level === 'EligibilityTest'
@@ -91,14 +123,21 @@ function EducationFields({ id, saved }: { id: string; saved?: Education }) {
 
 interface Row { cells?: React.ReactNode; columns?: number }
 
+/** Like all entries here, it needs a key made of the saved files, because it keeps its own list of them. */
 export function EducationEntry({ employee, saved, ...row }: { employee: string; saved?: Education } & Row) {
-  return <Entry {...row} employee={employee} table="staff_education" saved={saved?.id} name={saved?.name ?? ''} add="Add a qualification" save={saveEducation}>{(id) => <EducationFields id={id} saved={saved} />}</Entry>
+  const { lists, ...papers } = usePapers('staff_education', saved?.file_paths)
+  return (
+    <Entry {...row} {...papers} employee={employee} table="staff_education" saved={saved?.id} name={saved?.name ?? ''} add="Add a qualification" save={saveEducation}>
+      {(id, pending) => <><EducationFields id={id} saved={saved} /><Papers id={id} table="staff_education" employee={employee} lists={lists} pending={pending} /></>}
+    </Entry>
+  )
 }
 
 export function JobEntry({ employee, teacher, now, saved, ...row }: { employee: string; teacher: boolean; now: string; saved?: Job } & Row) {
+  const { lists, ...papers } = usePapers('staff_jobs', saved?.file_paths)
   return (
-    <Entry {...row} employee={employee} table="staff_jobs" saved={saved?.id} name={saved ? `${saved.job_title}, ${saved.employer}` : ''} add="Add an earlier job" save={saveJob}>
-      {(id) => (
+    <Entry {...row} {...papers} employee={employee} table="staff_jobs" saved={saved?.id} name={saved ? `${saved.job_title}, ${saved.employer}` : ''} add="Add an earlier job" save={saveJob}>
+      {(id, pending) => (
         <>
           <div className={pair}>
             <Field id={`${id}-employer`} label="School or employer"><Input id={`${id}-employer`} name="employer" defaultValue={saved?.employer} maxLength={200} autoComplete="off" required /></Field>
@@ -108,6 +147,7 @@ export function JobEntry({ employee, teacher, now, saved, ...row }: { employee: 
           </div>
           <Field id={`${id}-detail`} label={teacher ? 'Classes and subjects taught' : 'What the work was'} optional><Input id={`${id}-detail`} name="detail" defaultValue={saved?.detail ?? ''} maxLength={300} autoComplete="off" /></Field>
           <label className="flex items-center gap-3"><input type="checkbox" name="teaching" defaultChecked={saved?.teaching ?? teacher} className="size-5 shrink-0 accent-primary" />This was a teaching job</label>
+          <Papers id={id} table="staff_jobs" employee={employee} lists={lists} pending={pending} />
         </>
       )}
     </Entry>
@@ -130,14 +170,13 @@ function DocumentFields({ id, employee, kind: staff, saved, pending, list }: { i
         {kind !== 'Photo' && <Field id={`${id}-number`} label={aadhaar ? 'Last 4 digits' : 'Number on it'} optional hint={aadhaar ? 'Never the whole number. Attach a masked copy if you can.' : undefined}><Input id={`${id}-number`} name="number" inputMode={aadhaar ? 'numeric' : undefined} defaultValue={saved?.number ?? ''} maxLength={aadhaar ? 4 : 60} autoComplete="off" aria-describedby={aadhaar ? `${id}-number-hint` : undefined} /></Field>}
         {kind !== 'Photo' && !aadhaar && <Field id={`${id}-valid`} label="Valid until" optional><Input id={`${id}-valid`} name="valid_until" type="date" defaultValue={saved?.valid_until ?? ''} /></Field>}
       </div>
-      <FilePicker id={`${id}-picker`} list={list} label="Photos or PDFs of it" required hint="A phone can take the photo directly." folder={`/staff/${employee}/files`} pending={pending} />
+      <FilePicker id={`${id}-picker`} list={list} label="Photos or PDFs of it" required hint={PAPER_HINT} folder={`/staff/${employee}/files`} pending={pending} />
     </>
   )
 }
 
-/** Needs a key made of the saved files, because it keeps its own list of them. */
 export function DocumentEntry({ employee, kind, saved, ...row }: { employee: string; kind: StaffKind; saved?: StaffDocument } & Row) {
-  const list = useFiles(saved?.file_paths)
+  const list = useFiles(saved?.file_paths, PAPER_RULES)
   return (
     <Entry {...row} employee={employee} table="staff_documents" saved={saved?.id} name={saved ? (saved.title ?? DOCUMENT_LABEL[saved.kind]) : ''} add="Add a document" save={saveDocument} prepare={list.addTo} onSaved={() => list.setFiles([])}>
       {(id, pending) => <DocumentFields id={id} employee={employee} kind={kind} saved={saved} pending={pending} list={list} />}
