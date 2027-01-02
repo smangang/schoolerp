@@ -52,7 +52,7 @@ export async function getChildResult(exam: string, student: string): Promise<Chi
   return data
 }
 
-export type ChildYear = YearSettings & Omit<YearResults, 'students'> & { year: string; section: string; published_at: string; student: YearRow }
+export type ChildYear = Omit<YearSettings, 'signed'> & Omit<YearResults, 'students'> & { year: string; section: string; published_at: string; student: YearRow }
 
 /** The years with a published year report card for this child, newest first. */
 export async function getChildYears(student: string): Promise<{ id: string; name: string }[]> {
