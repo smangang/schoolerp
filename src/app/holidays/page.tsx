@@ -5,6 +5,7 @@ import { getHolidays } from '@/lib/holiday-data'
 import { comingHolidays, holidayDays, type Holiday } from '@/lib/holidays'
 import { one, readPage, slicePage, type Query } from '@/lib/paging'
 import { getSession } from '@/lib/session'
+import { CalendarLinks } from './calendar'
 import { HolidayForm } from './holiday-form'
 
 export const metadata: Metadata = { title: 'Holidays' }
@@ -34,7 +35,7 @@ export default async function HolidaysPage({ searchParams }: { searchParams: Pro
   )
   return (
     <main className="mx-auto max-w-3xl px-4 pt-8 pb-16 sm:px-6">
-      <h1 className="mb-6 text-3xl font-bold">Holidays</h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4"><h1 className="text-3xl font-bold">Holidays</h1><CalendarLinks path="/holidays/pdf" /></div>
       {admin && (
         <section aria-labelledby="add" className="mb-10 rounded-lg border bg-card p-5">
           <h2 id="add" className="text-xl font-bold">Add a holiday</h2>

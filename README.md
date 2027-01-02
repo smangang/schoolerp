@@ -119,6 +119,8 @@ Everyone lands on their own dashboard after signing in. Figures lead to the scre
 - On a holiday the portal does not ask for attendance, there are no lessons to cover, and days of leave do not count. Tick **Only the
   students are off, the staff work** when leave should still count.
 - Staff find the list under **Attendance**, **Holidays**. Parents and students see the coming holidays on their first page and in the attendance calendar.
+- **Calendar … as PDF** on the same page saves the school year as an A4 poster with the school's logo, colours and contact details, to print or share.
+  Staff, parents and students can all save it. The logo, address and phone number come from **School**, **Website**, **Edit school details**.
 - A section can still be marked on a holiday, for a school that opens after all.
 
 ### The next school year
