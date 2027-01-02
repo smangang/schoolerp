@@ -15,7 +15,7 @@ test('a staff record needs little, and numbers are tidied', () => {
   assert.ok('value' in plain && plain.value.job_title === 'Bus driver' && plain.value.bank_account === null && !plain.value.pf)
   const full = p.checkEmployee(form({ ...person, bank_account: '1234 5678 90', bank_ifsc: 'sbin0001234', pan: 'abcde1234f', uan: '1234 5678 9012', pf: 'on' }), '2027-01-02')
   assert.ok('value' in full && full.value.bank_account === '1234567890' && full.value.bank_ifsc === 'SBIN0001234' && full.value.pan === 'ABCDE1234F' && full.value.pf)
-  for (const wrong of [{ kind: 'x' } as Record<string, string>, { joined_on: '2024-02-30' }, { left_on: '2024-05-01' }, { bank_ifsc: 'SBIN1001234' }, { pan: '123' }, { uan: '12' }, { birth_date: '2030-01-01' }]) assert.ok(error(p.checkEmployee(form({ ...person, ...wrong }), '2027-01-02')), JSON.stringify(wrong))
+  for (const wrong of [{ kind: 'x' } as Record<string, string>, { joined_on: '2024-02-30' }, { joined_on: '2222-10-01' }, { left_on: '2024-05-01' }, { bank_ifsc: 'SBIN1001234' }, { pan: '123' }, { uan: '12' }, { birth_date: '2030-01-01' }]) assert.ok(error(p.checkEmployee(form({ ...person, ...wrong }), '2027-01-02')), JSON.stringify(wrong))
 })
 
 test('salaries are whole rupees and empty rows are skipped', () => {

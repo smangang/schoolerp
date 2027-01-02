@@ -4,6 +4,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { formatDate, today } from '@/lib/dates'
 import { fileLabels } from '@/lib/homework'
 import { CONTRACT_LABEL, TEACHER_LEVEL_LABEL } from '@/lib/payroll'
+import { cn } from '@/lib/utils'
 import { DOCUMENT_LABEL, EDUCATION_LABEL, experience, monthsWorked, spell, validity } from '@/lib/staff-details'
 import { getBackground } from '../data'
 import { DocumentEntry, EducationEntry, JobEntry } from './entry-forms'
@@ -13,7 +14,6 @@ export const metadata: Metadata = { title: 'Staff record' }
 
 type Facts = [label: string, value: string | null | undefined][]
 const filled = (facts: Facts) => facts.filter(([, value]) => value)
-const card = 'divide-y rounded-lg border bg-card'
 const empty = 'rounded-lg border border-dashed border-input p-6 text-muted-foreground'
 
 function FactList({ id, title, facts }: { id: string; title: string; facts: Facts }) {
@@ -21,12 +21,39 @@ function FactList({ id, title, facts }: { id: string; title: string; facts: Fact
   return shown.length > 0 && (
     <section aria-labelledby={id}>
       <h2 id={id} className="mb-3 text-xl font-bold">{title}</h2>
-      <dl className="grid gap-x-8 gap-y-3 rounded-lg border bg-card px-5 py-4 sm:grid-cols-2">
-        {shown.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-muted-foreground">{label}</dt><dd className="break-words whitespace-pre-line">{value}</dd></div>)}
-      </dl>
+      {/* The lines between the rows: each one draws its own above, and the first row's are cut off. */}
+      <div className="overflow-hidden rounded-lg border bg-card">
+        <dl className="-mt-px grid md:grid-cols-2">
+          {shown.map(([label, value]) => <div key={label} className="grid min-w-0 grid-cols-[9.5rem_1fr] gap-4 border-t px-5 py-2.5"><dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 font-semibold break-words whitespace-pre-line">{value}</dd></div>)}
+        </dl>
+      </div>
     </section>
   )
 }
+
+/** A table with headings. On a phone every row becomes a block, and each cell brings its own heading. */
+function Entries({ label, heads, own, children }: { label: string; heads: readonly string[]; own: boolean; children: React.ReactNode }) {
+  return (
+    <div className="overflow-hidden rounded-lg border bg-card">
+      <table aria-labelledby={label} className="w-full text-left max-md:block">
+        <thead className="border-b bg-muted max-md:hidden"><tr>{heads.map((head) => <th key={head} scope="col" className="px-4 py-2.5 font-semibold">{head}</th>)}{!own && <th scope="col"><span className="sr-only">Change or remove</span></th>}</tr></thead>
+        <tbody className="divide-y max-md:block">{children}</tbody>
+      </table>
+    </div>
+  )
+}
+/** One cell for each heading. The first names the entry. */
+const cellsOf = (heads: readonly string[], values: React.ReactNode[]) => heads.map((head, i) => {
+  const value = values[i]
+  return (
+    <td key={head} className={cn('align-top break-words max-md:block md:px-4 md:py-3', i === 0 && 'font-semibold', !value && 'max-md:hidden')}>
+      {i > 0 && <span className="text-muted-foreground md:hidden">{head}: </span>}{value || <span className="text-muted-foreground">–</span>}
+    </td>
+  )
+})
+const EDUCATION_HEADS = ['Level', 'Degree or exam', 'Subjects', 'College or board', 'Year', 'Result', 'Certificate no.']
+const JOB_HEADS = ['Job', 'School or employer', 'From', 'To', 'How long', 'Work done']
+const DOCUMENT_HEADS = ['Document', 'About it', 'Number', 'Valid until', 'Files']
 
 export default async function RecordPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -47,7 +74,8 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
   const bank: Facts = [['Account number', person.bank_account], ['IFSC', person.bank_ifsc], ['Bank', person.bank_name], ['PAN', person.pan], ['UAN for Provident Fund', person.uan]]
   // What someone who never left, and lives at home, has no answer for is not missing.
   const missing = [...job, ...private_, ...bank].filter(([label, value]) => !value && !['Last day of work', 'Permanent address', 'UAN for Provident Fund'].includes(label)).map(([label]) => label)
-  const row = 'px-5 py-3 break-words'
+  // Their own record has no buttons, so there the row is made here.
+  const plain = (key: string, cells: React.ReactNode) => <tr key={key} className="max-md:block max-md:px-5 max-md:py-3">{cells}</tr>
   return (
     <RecordFrame person={person} own={own} tab="" photo={photo && file(photo)}>
       <div className="space-y-4">
@@ -61,15 +89,12 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
         <section aria-labelledby="education" className="space-y-4">
           <h2 id="education" className="text-xl font-bold">Education and training</h2>
           {education.length ? (
-            <ul className={card}>
-              {education.map((one) => (
-                <li key={one.id} className={row}>
-                  <p className="flex flex-wrap justify-between gap-x-6"><span className="font-semibold">{one.name}{one.subjects && `, ${one.subjects}`}</span>{one.year && <span>{one.year}</span>}</p>
-                  <p className="text-muted-foreground">{[one.name !== EDUCATION_LABEL[one.level] && EDUCATION_LABEL[one.level], one.institute, one.result, one.number && `No. ${one.number}`].filter(Boolean).join(', ')}</p>
-                  {!own && <EducationEntry employee={id} saved={one} />}
-                </li>
-              ))}
-            </ul>
+            <Entries label="education" heads={EDUCATION_HEADS} own={own}>
+              {education.map((one) => {
+                const level = EDUCATION_LABEL[one.level], cells = cellsOf(EDUCATION_HEADS, [level, one.name !== level && one.name, one.subjects, one.institute, one.year, one.result, one.number])
+                return own ? plain(one.id, cells) : <EducationEntry key={one.id} employee={id} saved={one} cells={cells} columns={EDUCATION_HEADS.length + 1} />
+              })}
+            </Entries>
           ) : <p className={empty}>Nothing yet. Add degrees, the B.Ed., TET or CTET, and courses.</p>}
           {!own && <EducationEntry employee={id} />}
         </section>
@@ -78,15 +103,12 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
       <section aria-labelledby="jobs" className="space-y-4">
         <h2 id="jobs" className="text-xl font-bold">Earlier jobs</h2>
         {jobs.length ? (
-          <ul className={card}>
-            {jobs.map((one) => (
-              <li key={one.id} className={row}>
-                <p className="flex flex-wrap justify-between gap-x-6"><span className="font-semibold">{one.job_title}, {one.employer}</span><span>{spell(monthsWorked([one]))}</span></p>
-                <p className="text-muted-foreground">{formatDate(one.starts)} to {formatDate(one.ends)}{one.detail && `. ${one.detail}`}{teaching && !one.teaching && '. Not a teaching job'}</p>
-                {!own && <JobEntry employee={id} teacher={teaching} now={now} saved={one} />}
-              </li>
-            ))}
-          </ul>
+          <Entries label="jobs" heads={JOB_HEADS} own={own}>
+            {jobs.map((one) => {
+              const cells = cellsOf(JOB_HEADS, [<>{one.job_title}{teaching && !one.teaching && <span className="block font-normal text-muted-foreground">Not a teaching job</span>}</>, one.employer, formatDate(one.starts), formatDate(one.ends), spell(monthsWorked([one])), one.detail])
+              return own ? plain(one.id, cells) : <JobEntry key={one.id} employee={id} teacher={teaching} now={now} saved={one} cells={cells} columns={JOB_HEADS.length + 1} />
+            })}
+          </Entries>
         ) : <p className={empty}>No earlier jobs noted.</p>}
         {!own && <JobEntry employee={id} teacher={teaching} now={now} />}
       </section>
@@ -94,19 +116,17 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
       <section aria-labelledby="documents" className="space-y-4">
         <h2 id="documents" className="text-xl font-bold">Documents</h2>
         {documents.length ? (
-          <ul className={card}>
+          <Entries label="documents" heads={DOCUMENT_HEADS} own={own}>
             {documents.map((one) => {
               const state = validity(one.valid_until, now)
-              return (
-                <li key={one.id} className={row}>
-                  <p className="font-semibold">{one.kind === 'Other' ? one.title : DOCUMENT_LABEL[one.kind]}{one.kind !== 'Other' && one.title && <span className="font-normal">, {one.title}</span>}</p>
-                  {(one.number || one.valid_until) && <p className="text-muted-foreground">{one.number && (one.kind === 'Aadhaar' ? `Ends in ${one.number}` : `No. ${one.number}`)}{one.number && one.valid_until && '. '}{one.valid_until && <span className={state === 'over' ? 'font-semibold text-closed' : state === 'soon' ? 'font-semibold text-wait' : undefined}>{state === 'over' ? 'Ran out on' : 'Valid until'} {formatDate(one.valid_until)}</span>}</p>}
-                  <p className="flex flex-wrap gap-x-5">{fileLabels(one.file_paths).map(({ name, label }) => <a key={name} href={file(name)} target="_blank" className="text-primary underline underline-offset-4">{label}</a>)}</p>
-                  {!own && <DocumentEntry key={one.file_paths.join()} employee={id} kind={person.kind} saved={one} />}
-                </li>
-              )
+              const cells = cellsOf(DOCUMENT_HEADS, [
+                one.kind === 'Other' ? one.title : DOCUMENT_LABEL[one.kind], one.kind !== 'Other' && one.title, one.number && (one.kind === 'Aadhaar' ? `Ends in ${one.number}` : one.number),
+                one.valid_until && <span className={state === 'over' ? 'font-semibold text-closed' : state === 'soon' ? 'font-semibold text-wait' : undefined}>{formatDate(one.valid_until)}{state && (state === 'over' ? ', ran out' : ', soon')}</span>,
+                <span key="files" className="inline-flex flex-wrap gap-x-4">{fileLabels(one.file_paths).map(({ name, label }) => <a key={name} href={file(name)} target="_blank" className="text-primary underline underline-offset-4">{label}</a>)}</span>,
+              ])
+              return own ? plain(one.id, cells) : <DocumentEntry key={one.id + one.file_paths.join()} employee={id} kind={person.kind} saved={one} cells={cells} columns={DOCUMENT_HEADS.length + 1} />
             })}
-          </ul>
+          </Entries>
         ) : <p className={empty}>No documents yet. Add photos or PDFs of the originals, so that they are at hand later.</p>}
         {!own && <DocumentEntry employee={id} kind={person.kind} />}
       </section>
