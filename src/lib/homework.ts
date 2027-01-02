@@ -27,10 +27,10 @@ export function checkHomework(form: FormData, before: string | null = null, now 
 }
 
 /** The first problem with files about to be sent, or null. `kept` is how many are already saved. */
-export function checkFiles(files: { size: number; name: string }[], kept = 0): string | null {
+export function checkFiles(files: { size: number; name: string }[], kept = 0, most = MAX_FILE_BYTES): string | null {
   if (files.length + kept > MAX_FILES) return `Attach up to ${MAX_FILES} files.`
-  const large = files.find(({ size }) => size > MAX_FILE_BYTES)
-  if (large) return `${large.name} is larger than 10 MB.`
+  const large = files.find(({ size }) => size > most)
+  if (large) return `${large.name} is larger than ${most / 1024 / 1024} MB.`
   if (files.reduce((total, { size }) => total + size, 0) > MAX_TOTAL_BYTES) return 'The files are larger than 20 MB together. Add some of them later with Change.'
   return null
 }

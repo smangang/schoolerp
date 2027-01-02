@@ -26,8 +26,8 @@ export async function getBackground(id: string): Promise<{ education: Education[
   if (!isUuid(id)) return { education: [], jobs: [], documents: [] }
   const supabase = await createClient()
   const [education, jobs, documents] = await Promise.all([
-    supabase.from('staff_education').select('id, level, name, subjects, institute, year, result, number').eq('employee_id', id).order('year', { ascending: false, nullsFirst: false }).order('created_at').returns<Education[]>(),
-    supabase.from('staff_jobs').select('id, employer, job_title, starts, ends, teaching, detail').eq('employee_id', id).order('starts', { ascending: false }).order('created_at').returns<Job[]>(),
+    supabase.from('staff_education').select('id, level, name, subjects, institute, year, result, number, file_paths').eq('employee_id', id).order('year', { ascending: false, nullsFirst: false }).order('created_at').returns<Education[]>(),
+    supabase.from('staff_jobs').select('id, employer, job_title, starts, ends, teaching, detail, file_paths').eq('employee_id', id).order('starts', { ascending: false }).order('created_at').returns<Job[]>(),
     supabase.from('staff_documents').select('id, kind, title, number, valid_until, file_paths').eq('employee_id', id).order('added_at', { ascending: false }).order('id').returns<StaffDocument[]>(),
   ])
   const error = education.error ?? jobs.error ?? documents.error

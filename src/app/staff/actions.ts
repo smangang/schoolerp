@@ -44,11 +44,11 @@ function saveProblem(error: { code: string; message: string }): ActionOutcome {
 export async function deleteEmployee(id: string): Promise<ActionOutcome> {
   const hr = await hrClient()
   if (!hr || !isUuid(id)) return REFUSED
-  const { data: papers } = await hr.supabase.from('staff_documents').select('file_paths').eq('employee_id', id).returns<{ file_paths: string[] }[]>()
+  const papers = await Promise.all((['staff_education', 'staff_jobs', 'staff_documents'] as const).map((table) => hr.supabase.from(table).select('file_paths').eq('employee_id', id).returns<{ file_paths: string[] }[]>()))
   const { data, error } = await hr.supabase.from('employees').delete().eq('id', id).select('id')
   if (error?.code === '23503') return { error: 'This person has payslips or advances, so the record stays. Enter the last day of work instead.' }
   if (error || !data.length) return error ? saveProblem(error) : OWN
-  await removeFiles(hr.supabase, 'staff', (papers ?? []).flatMap(({ file_paths }) => file_paths))
+  await removeFiles(hr.supabase, 'staff', papers.flatMap(({ data }) => data ?? []).flatMap(({ file_paths }) => file_paths))
   revalidatePath('/staff', 'layout')
   redirect('/staff')
 }

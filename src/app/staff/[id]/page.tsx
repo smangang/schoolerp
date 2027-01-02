@@ -7,7 +7,7 @@ import { CONTRACT_LABEL, TEACHER_LEVEL_LABEL } from '@/lib/payroll'
 import { cn } from '@/lib/utils'
 import { DOCUMENT_LABEL, EDUCATION_LABEL, experience, monthsWorked, spell, validity } from '@/lib/staff-details'
 import { getBackground } from '../data'
-import { DocumentEntry, EducationEntry, JobEntry } from './entry-forms'
+import { DocumentEntry, EducationEntry, JobEntry, PaperLinks } from './entry-forms'
 import { openRecord, RecordFrame } from './frame'
 
 export const metadata: Metadata = { title: 'Staff record' }
@@ -51,8 +51,8 @@ const cellsOf = (heads: readonly string[], values: React.ReactNode[]) => heads.m
     </td>
   )
 })
-const EDUCATION_HEADS = ['Level', 'Degree or exam', 'Subjects', 'College or board', 'Year', 'Result', 'Certificate no.']
-const JOB_HEADS = ['Job', 'School or employer', 'From', 'To', 'How long', 'Work done']
+const EDUCATION_HEADS = ['Level', 'Degree or exam', 'Subjects', 'College or board', 'Year', 'Result', 'Papers']
+const JOB_HEADS = ['Job', 'School or employer', 'From', 'To', 'How long', 'Work done', 'Papers']
 const DOCUMENT_HEADS = ['Document', 'About it', 'Number', 'Valid until', 'Files']
 
 export default async function RecordPage({ params }: { params: Promise<{ id: string }> }) {
@@ -74,6 +74,7 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
   const bank: Facts = [['Account number', person.bank_account], ['IFSC', person.bank_ifsc], ['Bank', person.bank_name], ['PAN', person.pan], ['UAN for Provident Fund', person.uan]]
   // What someone who never left, and lives at home, has no answer for is not missing.
   const missing = [...job, ...private_, ...bank].filter(([label, value]) => !value && !['Last day of work', 'Permanent address', 'UAN for Provident Fund'].includes(label)).map(([label]) => label)
+  const bare = [...education.filter(({ file_paths }) => !file_paths.length).map(({ name }) => name), ...jobs.filter(({ file_paths }) => !file_paths.length).map(({ employer }) => employer)]
   // Their own record has no buttons, so there the row is made here.
   const plain = (key: string, cells: React.ReactNode) => <tr key={key} className="max-md:block max-md:px-5 max-md:py-3">{cells}</tr>
   return (
@@ -81,21 +82,25 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
       <div className="space-y-4">
         {!own && <Link href={`/staff/${id}/edit`} className={buttonVariants({ variant: 'outline' })}>Change details</Link>}
         {missing.length > 0 && <p className="text-muted-foreground">Not filled in yet: {missing.join(', ')}.</p>}
+        {bare.length > 0 && <p className="text-wait">Papers not attached yet: {bare.join(', ')}</p>}
       </div>
       <FactList id="job" title="Job" facts={job} />
       <FactList id="person" title="Person" facts={private_} />
 
-      {(teaching || education.length > 0) && (
+      {(!own || education.length > 0) && (
         <section aria-labelledby="education" className="space-y-4">
           <h2 id="education" className="text-xl font-bold">Education and training</h2>
           {education.length ? (
             <Entries label="education" heads={EDUCATION_HEADS} own={own}>
               {education.map((one) => {
-                const level = EDUCATION_LABEL[one.level], cells = cellsOf(EDUCATION_HEADS, [level, one.name !== level && one.name, one.subjects, one.institute, one.year, one.result, one.number])
-                return own ? plain(one.id, cells) : <EducationEntry key={one.id} employee={id} saved={one} cells={cells} columns={EDUCATION_HEADS.length + 1} />
+                const level = EDUCATION_LABEL[one.level], cells = cellsOf(EDUCATION_HEADS, [
+                  level, (one.name !== level || one.number) && <>{one.name !== level && one.name}{one.number && <span className="block text-muted-foreground">No. {one.number}</span>}</>,
+                  one.subjects, one.institute, one.year, one.result, <PaperLinks key="papers" employee={id} table="staff_education" paths={one.file_paths} />,
+                ])
+                return own ? plain(one.id, cells) : <EducationEntry key={one.id + one.file_paths.join()} employee={id} saved={one} cells={cells} columns={EDUCATION_HEADS.length + 1} />
               })}
             </Entries>
-          ) : <p className={empty}>Nothing yet. Add degrees, the B.Ed., TET or CTET, and courses.</p>}
+          ) : <p className={empty}>Nothing yet. Add {teaching ? 'Class X and XII, degrees, the B.Ed., TET or CTET, and courses' : 'Class X, other exams and courses'}, each with its certificate or marksheet.</p>}
           {!own && <EducationEntry employee={id} />}
         </section>
       )}
@@ -105,11 +110,11 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
         {jobs.length ? (
           <Entries label="jobs" heads={JOB_HEADS} own={own}>
             {jobs.map((one) => {
-              const cells = cellsOf(JOB_HEADS, [<>{one.job_title}{teaching && !one.teaching && <span className="block font-normal text-muted-foreground">Not a teaching job</span>}</>, one.employer, formatDate(one.starts), formatDate(one.ends), spell(monthsWorked([one])), one.detail])
-              return own ? plain(one.id, cells) : <JobEntry key={one.id} employee={id} teacher={teaching} now={now} saved={one} cells={cells} columns={JOB_HEADS.length + 1} />
+              const cells = cellsOf(JOB_HEADS, [<>{one.job_title}{teaching && !one.teaching && <span className="block font-normal text-muted-foreground">Not a teaching job</span>}</>, one.employer, formatDate(one.starts), formatDate(one.ends), spell(monthsWorked([one])), one.detail, <PaperLinks key="papers" employee={id} table="staff_jobs" paths={one.file_paths} />])
+              return own ? plain(one.id, cells) : <JobEntry key={one.id + one.file_paths.join()} employee={id} teacher={teaching} now={now} saved={one} cells={cells} columns={JOB_HEADS.length + 1} />
             })}
           </Entries>
-        ) : <p className={empty}>No earlier jobs noted.</p>}
+        ) : <p className={empty}>No earlier jobs noted. Each is added with its experience letter or certificate.</p>}
         {!own && <JobEntry employee={id} teacher={teaching} now={now} />}
       </section>
 
@@ -127,7 +132,7 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
               return own ? plain(one.id, cells) : <DocumentEntry key={one.id + one.file_paths.join()} employee={id} kind={person.kind} saved={one} cells={cells} columns={DOCUMENT_HEADS.length + 1} />
             })}
           </Entries>
-        ) : <p className={empty}>No documents yet. Add photos or PDFs of the originals, so that they are at hand later.</p>}
+        ) : <p className={empty}>No documents yet. Add what belongs to no qualification or job, such as the photo, PAN card and appointment letter.</p>}
         {!own && <DocumentEntry employee={id} kind={person.kind} />}
       </section>
 

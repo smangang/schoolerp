@@ -265,8 +265,12 @@ HR and the super admin work here. HR cannot change their own record, salary or p
 
 - **Details** on a record holds the person, job, address, bank and emergency contact of everyone. Teaching staff also have the level and subjects
   they teach, their degrees, TET or CTET, training, and teaching experience, which the portal adds up from the earlier jobs.
-- **Documents** keeps photos and PDFs of originals, such as degrees, appointment letters, police verification and driving licences, up to
-  5 files of 10 MB for each. Only HR and the super admin can open them. One that runs out within 30 days is marked on the record.
+- Every qualification is saved with its certificate or marksheet, and every earlier job with its experience letter or a certificate. Entries from
+  before this rule say **Not attached**, and need a file the next time they are changed.
+- **Documents** keeps everything else, such as the photo, PAN card, appointment letter, police verification and driving licence. One that runs out
+  within 30 days is marked on the record.
+- Staff files are JPG, PNG or PDF, up to 1 MB each. Photos are made smaller by themselves; a larger PDF has to be scanned again at a lower quality.
+  Only HR and the super admin can open them.
 - Of an Aadhaar number the portal keeps only the last 4 digits. Attach a masked copy, and not a full one.
 - The Excel file of the staff records has sheets for education, earlier jobs and documents.
 - A month always counts 30 days. Someone who joins or leaves in the month is paid a thirtieth for each calendar day at work.

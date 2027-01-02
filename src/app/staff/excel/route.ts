@@ -26,12 +26,12 @@ export async function GET(request: Request) {
     rows: rows.map((row) => [staffNo(row.employee_no), row.full_name, STAFF_KIND_LABEL[row.kind], row.job_title, CONTRACT_LABEL[row.contract], row.joined_on, row.left_on, row.phone, row.birth_date, row.gender, row.relative_name, row.marital_status, row.blood_group, row.email, row.department, row.work_hours, row.qualification, row.teacher_level && TEACHER_LEVEL_LABEL[row.teacher_level], row.teaches, Math.round(experience(row, row.staff_jobs).total / 1.2) / 10, row.address, row.home_address, row.emergency_contact, row.bank_name, row.bank_account, row.bank_ifsc, row.pan, row.uan, salary.get(row.id) ?? null]),
   }, {
     name: 'Education',
-    columns: [...WHO, { name: 'Kind', width: 30 }, { name: 'Degree or course', width: 24 }, { name: 'Subjects', width: 26 }, { name: 'College or board', width: 30 }, { name: 'Year', width: 8 }, { name: 'Result', width: 14 }, { name: 'Certificate number', width: 20 }],
-    rows: rows.flatMap((row) => row.staff_education.sort((a, b) => (a.year ?? 0) - (b.year ?? 0)).map((one) => [...who(row), EDUCATION_LABEL[one.level], one.name, one.subjects, one.institute, one.year && String(one.year), one.result, one.number])),
+    columns: [...WHO, { name: 'Kind', width: 30 }, { name: 'Degree or course', width: 24 }, { name: 'Subjects', width: 26 }, { name: 'College or board', width: 30 }, { name: 'Year', width: 8 }, { name: 'Result', width: 14 }, { name: 'Certificate number', width: 20 }, { name: 'Papers attached', width: 15 }],
+    rows: rows.flatMap((row) => row.staff_education.sort((a, b) => (a.year ?? 0) - (b.year ?? 0)).map((one) => [...who(row), EDUCATION_LABEL[one.level], one.name, one.subjects, one.institute, one.year && String(one.year), one.result, one.number, one.file_paths.length ? 'Yes' : 'No'])),
   }, {
     name: 'Earlier jobs',
-    columns: [...WHO, { name: 'Employer', width: 30 }, { name: 'Job', width: 20 }, { name: 'First day', kind: 'date' }, { name: 'Last day', kind: 'date' }, { name: 'Teaching', width: 10 }, { name: 'Classes, subjects or work', width: 36 }],
-    rows: rows.flatMap((row) => row.staff_jobs.sort((a, b) => a.starts.localeCompare(b.starts)).map((one) => [...who(row), one.employer, one.job_title, one.starts, one.ends, one.teaching ? 'Yes' : 'No', one.detail])),
+    columns: [...WHO, { name: 'Employer', width: 30 }, { name: 'Job', width: 20 }, { name: 'First day', kind: 'date' }, { name: 'Last day', kind: 'date' }, { name: 'Teaching', width: 10 }, { name: 'Classes, subjects or work', width: 36 }, { name: 'Papers attached', width: 15 }],
+    rows: rows.flatMap((row) => row.staff_jobs.sort((a, b) => a.starts.localeCompare(b.starts)).map((one) => [...who(row), one.employer, one.job_title, one.starts, one.ends, one.teaching ? 'Yes' : 'No', one.detail, one.file_paths.length ? 'Yes' : 'No'])),
   }, {
     name: 'Documents',
     columns: [...WHO, { name: 'Document', width: 30 }, { name: 'More about it', width: 26 }, { name: 'Number', width: 20 }, { name: 'Valid until', kind: 'date' }],

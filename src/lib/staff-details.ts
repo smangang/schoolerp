@@ -7,8 +7,8 @@ export const EDUCATION_LABEL: Record<EducationLevel, string> = {
   ClassX: 'Class X', ClassXII: 'Class XII', Diploma: 'Diploma', Graduate: 'Graduate degree', Postgraduate: 'Postgraduate degree', TeachingDegree: 'Teaching degree (B.Ed., D.El.Ed.)', Doctorate: 'M.Phil. or Ph.D.',
   EligibilityTest: 'Eligibility test (TET, CTET, NET)', Training: 'Training or short course',
 }
-export interface Education { id: string; level: EducationLevel; name: string; subjects: string | null; institute: string | null; year: number | null; result: string | null; number: string | null }
-export interface Job { id: string; employer: string; job_title: string; starts: string; ends: string; teaching: boolean; detail: string | null }
+export interface Education { id: string; level: EducationLevel; name: string; subjects: string | null; institute: string | null; year: number | null; result: string | null; number: string | null; file_paths: string[] }
+export interface Job { id: string; employer: string; job_title: string; starts: string; ends: string; teaching: boolean; detail: string | null; file_paths: string[] }
 
 export const DOCUMENTS = ['Photo', 'Aadhaar', 'Pan', 'Degree', 'Eligibility', 'Experience', 'Appointment', 'Police', 'Medical', 'Licence', 'Bank', 'Other'] as const
 export type DocumentKind = (typeof DOCUMENTS)[number]
@@ -17,6 +17,26 @@ export const DOCUMENT_LABEL: Record<DocumentKind, string> = {
   Appointment: 'Appointment letter or contract', Police: 'Police verification', Medical: 'Medical certificate', Licence: 'Driving licence', Bank: 'Bank passbook or cheque', Other: 'Something else',
 }
 export interface StaffDocument { id: string; kind: DocumentKind; title: string | null; number: string | null; valid_until: string | null; file_paths: string[] }
+
+/** What a staff file may be. The store has the same limits. */
+export const PAPER_RULES = { mimes: ['image/jpeg', 'image/png', 'application/pdf'], types: 'JPG, PNG or PDF', bytes: 1024 * 1024 }
+export const PAPER_HINT = 'JPG, PNG or PDF, up to 1 MB each. Photos are made smaller by themselves.'
+
+/** What is attached to a qualification and to an earlier job. At least one of the two is needed. */
+export const PAPERS = {
+  staff_education: { certificate: 'Certificate', marksheet: 'Marksheet' },
+  staff_jobs: { letter: 'Experience letter', certificate: 'Certificate' },
+} as const
+export type PaperTable = keyof typeof PAPERS
+/** The name of a file starts with what it is. */
+export const papersOf = (paths: string[], slot: string) => paths.filter((path) => path.split('/').pop()!.startsWith(`${slot}-`))
+/** "Certificate", "Marksheet 1", "Marksheet 2". */
+export function paperLabels(table: PaperTable, paths: string[]): { name: string; label: string }[] {
+  const slots: [string, string][] = Object.entries(PAPERS[table])
+  const named = slots.flatMap(([slot, label]) => papersOf(paths, slot).map((path, i, all) => ({ name: path.split('/').pop()!, label: all.length > 1 ? `${label} ${i + 1}` : label })))
+  const rest = paths.filter((path) => !slots.some(([slot]) => papersOf([path], slot).length))
+  return [...named, ...rest.map((path) => ({ name: path.split('/').pop()!, label: 'File' }))]
+}
 
 const reader = (form: FormData) => (key: string) => {
   const value = form.get(key)
@@ -27,7 +47,7 @@ const tooLong = (text: (key: string) => string, limits: [string, number, string]
   return long ? `Shorten the ${long[2]} to ${long[1]} letters.` : null
 }
 
-export function checkEducation(form: FormData, now = today()): { value: Omit<Education, 'id'> } | { error: string } {
+export function checkEducation(form: FormData, now = today()): { value: Omit<Education, 'id' | 'file_paths'> } | { error: string } {
   const text = reader(form), level = EDUCATION.find((one) => one === text('level')), year = text('year')
   if (!level) return { error: 'Choose what kind of qualification it is.' }
   // Class X and Class XII say it all already.
@@ -39,7 +59,7 @@ export function checkEducation(form: FormData, now = today()): { value: Omit<Edu
   return { value: { level, name, subjects: text('subjects') || null, institute: text('institute') || null, year: year ? Number(year) : null, result: text('result') || null, number: text('number') || null } }
 }
 
-export function checkJob(form: FormData, now = today()): { value: Omit<Job, 'id'> } | { error: string } {
+export function checkJob(form: FormData, now = today()): { value: Omit<Job, 'id' | 'file_paths'> } | { error: string } {
   const text = reader(form), employer = text('employer'), job_title = text('job_title'), starts = text('starts'), ends = text('ends')
   if (!employer) return { error: 'Write the name of the school or employer.' }
   if (!job_title) return { error: 'Write what the job was.' }
@@ -61,8 +81,9 @@ export function checkDocument(form: FormData): { value: Omit<StaffDocument, 'id'
   return { value: { kind, title: title || null, number: number || null, valid_until: valid_until || null } }
 }
 
-/** The kinds of document offered for someone. A kind that is already in use is always there. */
-export const documentKinds = (kind: StaffKind, used?: DocumentKind) => DOCUMENTS.filter((one) => one === used || one !== (kind === 'Teaching' ? 'Licence' : 'Eligibility'))
+/** The kinds of document offered for someone. Degrees, tests and experience letters have a place of their own, but a kind that is already in use is always there. */
+export const documentKinds = (kind: StaffKind, used?: DocumentKind) =>
+  DOCUMENTS.filter((one) => one === used || (!['Degree', 'Eligibility', 'Experience'].includes(one) && (kind !== 'Teaching' || one !== 'Licence')))
 
 /** How a document stands on a day: run out, within its last 30 days, or nothing to say. */
 export function validity(valid_until: string | null, now = today()): 'over' | 'soon' | null {
