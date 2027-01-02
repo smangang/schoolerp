@@ -28,7 +28,7 @@ export default async function YearPage({ params }: { params: Promise<{ year: str
           <h1 className="text-3xl font-bold">Year report cards</h1>
           <p className="text-muted-foreground">{year.name}</p>
         </div>
-        {admin && report && !report.published_at && <Link href={`/exams/year/${id}/settings`} className={buttonVariants({ variant: 'outline' })}>Exams, pass mark and grades</Link>}
+        {admin && report && !report.published_at && <Link href={`/exams/year/${id}/settings`} className={buttonVariants({ variant: 'outline' })}>Exams and rules</Link>}
       </div>
       {!report ? (
         <div className="space-y-4 rounded-lg border border-dashed border-input p-6">

@@ -316,10 +316,20 @@ HR and the super admin work here. HR cannot change their own record, salary or p
 - **Publish results** locks all marks and remarks, for the super admin too, and lets report cards be printed for a section or one student.
   **Open marks again** undoes it to correct a mistake.
 - Each report card covers one exam, with the attendance of the school year up to the day it was published.
-- **Year report cards**, beside each school year, combine exams into one result. The super admin chooses which exams count and how
-  much, together 100%, and publishes the year once those exams are published. A subject's year result is the weighted average of its
-  percentages, and the whole result that of the exams' percentages. A student passes the year by reaching the pass mark in the year
-  result of every subject. An exam in which a student has no marks at all, such as before they joined, does not count for them.
+- **Year report cards**, beside each school year, combine exams into one A4 page per student. The super admin chooses which exams count
+  and how much, together 100%, and publishes the year once those exams are published. An exam in which a student has no marks at all,
+  such as before they joined, does not count for them.
+- Classes up to VIII, IX and X, and XI and XII each have their own rules under **Exams and rules**: pass marks, grades, what is printed and the
+  activities the class teacher grades. They start with what the boards of Manipur ask, so check them against the latest circular. The
+  group of a class comes from its name and can be changed there.
+- A subject and its practical or internal marks belong together if they have the same name, one as a theory and one as a practical subject.
+  Each is passed separately, and then the subject as a whole. The year marks of each part are the weighted average of its
+  percentages, out of the full marks of the exam that counts most, rounded to whole marks. Totals, grades, divisions and ranks come from those.
+- In Classes XI and XII English, Manipuri and the best others make a total of five subjects. Further subjects are printed as extra and do no harm.
+- The card says which class a student is promoted to if they passed, or where they went once the next school year has started. After Class X it says
+  nothing, because the board decides.
+- Before publishing, **See drafts of the cards** shows them marked as a draft. The principal's signature is the one under **Signatures** on
+  the day of publishing.
 - While a year is published, the exams in it cannot be opened again. **Open the year again** comes first.
 
 ## Fees

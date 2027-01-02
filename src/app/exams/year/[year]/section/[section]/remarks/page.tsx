@@ -21,11 +21,11 @@ export default async function YearRemarksPage({ params }: { params: Promise<{ ye
   return (
     <main className="mx-auto max-w-3xl px-4 pt-8 sm:px-6">
       <Link href={back} className="text-primary underline underline-offset-4">{section.name}, year {year.name}</Link>
-      <h1 className="mt-3 text-3xl font-bold">Year report card remarks</h1>
-      <p className="mb-6">Printed on the year report card, where the student and the parents read them. Without a remark, the card has lines to write on. You can save part of the list and go on later.</p>
-      <RemarksForm save={saveYearRemarks.bind(null, id, sectionId)} rows={results.students.map((row) => ({
-        id: row.id, full_name: row.full_name, roll_no: row.roll_no, remark: row.remark ?? '',
-        score: row.missing ? 'Marks are missing' : [yearOutcome(row), row.score !== null && `${row.score}%`].filter(Boolean).join(', '),
+      <h1 className="mt-3 text-3xl font-bold">Remarks and activities for the year</h1>
+      <p className="mb-6">Printed on the year report card, where the student and the parents read them. Without a remark, the card has lines to write on. You can save part of the list and go on later.{results.rules.activities.length > 0 && ` Grades go from ${results.rules.scale.join(', ')}, the best first.`}</p>
+      <RemarksForm save={saveYearRemarks.bind(null, id, sectionId)} areas={results.rules.activities} scale={results.rules.scale} rows={results.students.map((row) => ({
+        id: row.id, full_name: row.full_name, roll_no: row.roll_no, remark: row.remark ?? '', activities: row.activities,
+        score: row.missing ? 'Marks are missing' : [yearOutcome(row), results.rules.show_total && row.score !== null && `${row.score}%`].filter(Boolean).join(', '),
       }))} />
     </main>
   )

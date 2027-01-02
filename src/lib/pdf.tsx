@@ -1,6 +1,7 @@
 import 'server-only'
 import path from 'node:path'
 import { Font, Image, renderToBuffer, StyleSheet, Text, View } from '@react-pdf/renderer'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from './supabase/server'
 import { NAME_FONTS } from './certificate-design'
 import type { SiteInfo } from './site'
@@ -19,10 +20,10 @@ export const RED = '#a8261d'
 export interface PdfImage { data: Buffer; format: 'jpg' | 'png' }
 
 /** A stored photo for a PDF, or null when it is missing or of a type PDFs cannot hold. */
-export async function readImage(bucket: 'students' | 'school-assets' | 'signatures', file: string | null): Promise<PdfImage | null> {
+export async function readImage(bucket: 'students' | 'school-assets' | 'signatures', file: string | null, client?: SupabaseClient): Promise<PdfImage | null> {
   const format = file?.split('.').pop()
   if (!file || (format !== 'jpg' && format !== 'png')) return null
-  const { data, error } = await (await createClient()).storage.from(bucket).download(file)
+  const { data, error } = await (client ?? await createClient()).storage.from(bucket).download(file)
   if (error) {
     console.error('Reading a photo for a PDF failed:', error.message)
     return null
