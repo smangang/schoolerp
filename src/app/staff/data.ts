@@ -1,6 +1,8 @@
 import 'server-only'
+import { isUuid } from '@/lib/admission-form'
 import { matches, one, searchOf, type Query } from '@/lib/paging'
 import { KINDS, staffNo, STAFF_KIND_LABEL, type Contract, type Employee, type PayLine, type StaffKind } from '@/lib/payroll'
+import type { Education, Job, StaffDocument } from '@/lib/staff-details'
 import type { StaffRole } from '@/lib/staff-roles'
 import { createClient } from '@/lib/supabase/server'
 
@@ -17,6 +19,20 @@ export async function getEmployee(id: string): Promise<Employee | null> {
   const { data, error } = await (await createClient()).from('employees').select('*').eq('id', id).maybeSingle<Employee>()
   if (error) throw new Error(`Reading a staff record failed: ${error.message}`)
   return data
+}
+
+/** Education, earlier jobs and documents, the latest first. */
+export async function getBackground(id: string): Promise<{ education: Education[]; jobs: Job[]; documents: StaffDocument[] }> {
+  if (!isUuid(id)) return { education: [], jobs: [], documents: [] }
+  const supabase = await createClient()
+  const [education, jobs, documents] = await Promise.all([
+    supabase.from('staff_education').select('id, level, name, subjects, institute, year, result, number').eq('employee_id', id).order('year', { ascending: false, nullsFirst: false }).order('created_at').returns<Education[]>(),
+    supabase.from('staff_jobs').select('id, employer, job_title, starts, ends, teaching, detail').eq('employee_id', id).order('starts', { ascending: false }).order('created_at').returns<Job[]>(),
+    supabase.from('staff_documents').select('id, kind, title, number, valid_until, file_paths').eq('employee_id', id).order('added_at', { ascending: false }).order('id').returns<StaffDocument[]>(),
+  ])
+  const error = education.error ?? jobs.error ?? documents.error
+  if (error) throw new Error(`Reading the details of a staff record failed: ${error.message}`)
+  return { education: education.data!, jobs: jobs.data!, documents: documents.data! }
 }
 
 export interface Salary { starts: string; basic: number; da: number; allowances: PayLine[]; deductions: PayLine[]; set_at: string }

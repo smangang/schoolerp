@@ -99,6 +99,7 @@ export function demoFiles() {
   const known = {
     students, expense: record('expenses', page), homework: record('homework', viewPicture(5)), admission: { id: admission, documents },
     gallery: [1, 2, 3, 4].map((n) => asset(viewPicture(n))), banner: asset(viewPicture(0)), logo: asset(logoPicture()), principal: asset(personPicture(3)),
+    staff: { photo: add('staff', 'demo', randomUUID(), personPicture(6)), degree: add('staff', 'demo', randomUUID(), page), licence: add('staff', 'demo', randomUUID(), page) },
   }
   return { files, known: { ...known, all: files.map(({ bucket, path }) => `${bucket}/${path}`) } }
 }

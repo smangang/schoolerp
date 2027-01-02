@@ -8,8 +8,8 @@ import { Input } from '@/components/ui/input'
 import { ALLOWANCES, DEDUCTIONS } from '@/lib/payroll'
 import { randomId } from '@/lib/random-id'
 import { useAction } from '@/lib/use-action'
-import { addAdvance, changeAdvance, deleteEmployee, deleteSalary, setSalary } from '../actions'
-import type { Advance, Salary } from '../data'
+import { addAdvance, changeAdvance, deleteSalary, setSalary } from '../../actions'
+import type { Advance, Salary } from '../../data'
 
 /** Starts from the salary that counts now, so that a rise changes only what is different. */
 export function SalaryForm({ employee, current, month }: { employee: string; current?: Salary; month: string }) {
@@ -71,16 +71,6 @@ export function ChangeAdvance({ advance }: { advance: Advance }) {
         <Button type="button" variant="outline" disabled={pending} onClick={() => run(() => changeAdvance(advance.id, monthly, false))}>Save</Button>
         <Button type="button" variant="ghost" disabled={pending} onClick={() => { if (window.confirm('End this advance? What is left is then no longer held back.')) run(() => changeAdvance(advance.id, String(advance.monthly), true)) }}>End it</Button>
       </div>
-      <Message message={message} />
-    </div>
-  )
-}
-
-export function DeleteRecord({ employee, name }: { employee: string; name: string }) {
-  const { message, pending, run } = useAction()
-  return (
-    <div className="space-y-3">
-      <Button type="button" variant="destructive" disabled={pending} onClick={() => { if (window.confirm(`Delete the record of ${name}? This cannot be undone.`)) run(() => deleteEmployee(employee)) }}>Delete this record</Button>
       <Message message={message} />
     </div>
   )

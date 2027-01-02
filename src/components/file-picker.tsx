@@ -28,19 +28,22 @@ export function useFiles(saved: string[] = []) {
   }
 }
 
-export function FilePicker({ list, label, hint, folder, pending }: {
+export function FilePicker({ id = 'picker', list, label, hint, folder, pending, required = false }: {
+  /** Needed when one page has several. */
+  id?: string
   list: ReturnType<typeof useFiles>
   label: string
   hint: string
   /** Where the saved files are served, without a slash at the end. */
   folder: string
   pending: boolean
+  required?: boolean
 }) {
   const { kept, setKept, files, setFiles, problem } = list
   return (
     <>
-      <Field id="picker" label={label} optional hint={`Up to ${MAX_FILES} files. ${hint}`}>
-        <Input id="picker" name="picker" type="file" accept="image/*,application/pdf" multiple aria-describedby="picker-hint" className="h-auto py-2 file:mr-3 file:font-semibold" onChange={(event) => {
+      <Field id={id} label={label} optional={!required} hint={`Up to ${MAX_FILES} files. ${hint}`}>
+        <Input id={id} name="picker" type="file" accept="image/*,application/pdf" multiple aria-describedby={`${id}-hint`} className="h-auto py-2 file:mr-3 file:font-semibold" onChange={(event) => {
           setFiles([...files, ...(event.target.files ?? [])])
           event.target.value = ''
         }} />

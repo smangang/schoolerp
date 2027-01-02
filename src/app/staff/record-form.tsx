@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { CONTRACT_LABEL, CONTRACTS, JOB_TITLES, KINDS, STAFF_KIND_LABEL, type Employee } from '@/lib/payroll'
+import { BLOOD_GROUPS, CONTRACT_LABEL, CONTRACTS, DEPARTMENTS, GENDERS, JOB_TITLES, KINDS, MARITAL, STAFF_KIND_LABEL, TEACHER_LEVEL_LABEL, TEACHER_LEVELS, type Employee } from '@/lib/payroll'
 import { randomId } from '@/lib/random-id'
 import { useAction } from '@/lib/use-action'
 import { addEmployee, changeEmployee } from './actions'
@@ -17,6 +17,7 @@ export interface AccountChoice { id: string; name: string; label: string; phone:
 export function RecordForm({ accounts, now, saved, chosen }: { accounts: AccountChoice[]; now: string; saved?: Employee; chosen?: AccountChoice }) {
   const { message, pending, run } = useAction()
   const [id] = useState(randomId)
+  const [kind, setKind] = useState(saved?.kind ?? (chosen ? (chosen.teaching ? 'Teaching' : 'NonTeaching') : ''))
   const text = (key: keyof Employee) => String(saved?.[key] ?? '')
   const group = 'grid gap-5 sm:grid-cols-2'
   return (
@@ -29,7 +30,7 @@ export function RecordForm({ accounts, now, saved, chosen }: { accounts: Account
         <Field id="full_name" label="Full name"><Input id="full_name" name="full_name" defaultValue={saved?.full_name ?? chosen?.name} maxLength={200} autoComplete="off" required /></Field>
         <Field id="phone" label="Phone" optional><Input id="phone" name="phone" type="tel" defaultValue={saved ? text('phone') : chosen?.phone ?? ''} maxLength={20} autoComplete="off" /></Field>
         <Field id="kind" label="Teaching or non-teaching">
-          <Select id="kind" name="kind" required defaultValue={saved?.kind ?? (chosen ? (chosen.teaching ? 'Teaching' : 'NonTeaching') : '')}>
+          <Select id="kind" name="kind" required value={kind} onChange={(event) => setKind(event.target.value)}>
             <option value="" disabled>Choose</option>
             {KINDS.map((kind) => <option key={kind} value={kind}>{STAFF_KIND_LABEL[kind]}</option>)}
           </Select>
@@ -47,6 +48,18 @@ export function RecordForm({ accounts, now, saved, chosen }: { accounts: Account
         </Field>
         <Field id="joined_on" label="Joined on"><Input id="joined_on" name="joined_on" type="date" defaultValue={text('joined_on')} required /></Field>
         <Field id="left_on" label="Last day of work" optional hint="Salary is paid up to this day."><Input id="left_on" name="left_on" type="date" defaultValue={text('left_on')} aria-describedby="left_on-hint" /></Field>
+        <Field id="department" label="Department" optional>
+          <Input id="department" name="department" list="departments" defaultValue={text('department')} maxLength={80} autoComplete="off" />
+          <datalist id="departments">{DEPARTMENTS.map((one) => <option key={one} value={one} />)}</datalist>
+        </Field>
+        <Field id="work_hours" label="Hours of work" optional><Input id="work_hours" name="work_hours" defaultValue={text('work_hours')} placeholder="8 am to 3 pm" maxLength={80} autoComplete="off" /></Field>
+        <Field id="qualification" label="Highest qualification" optional><Input id="qualification" name="qualification" defaultValue={text('qualification')} maxLength={200} /></Field>
+        {kind === 'Teaching' && (
+          <>
+            <Field id="teacher_level" label="Teaches as" optional><Select id="teacher_level" name="teacher_level" defaultValue={text('teacher_level')}><option value="">Not chosen</option>{TEACHER_LEVELS.map((one) => <option key={one} value={one}>{TEACHER_LEVEL_LABEL[one]}</option>)}</Select></Field>
+            <Field id="teaches" label="Subjects" optional><Input id="teaches" name="teaches" defaultValue={text('teaches')} placeholder="Mathematics, Science" maxLength={200} autoComplete="off" /></Field>
+          </>
+        )}
       </section>
       <section aria-labelledby="bank" className="space-y-4">
         <h3 id="bank" className="text-lg font-bold">Bank and deductions</h3>
@@ -64,13 +77,19 @@ export function RecordForm({ accounts, now, saved, chosen }: { accounts: Account
         <h3 id="more" className="text-lg font-bold">More about the person</h3>
         <div className={group}>
           <Field id="birth_date" label="Date of birth" optional><Input id="birth_date" name="birth_date" type="date" max={now} defaultValue={text('birth_date')} /></Field>
-          <Field id="qualification" label="Qualification" optional><Input id="qualification" name="qualification" defaultValue={text('qualification')} maxLength={200} /></Field>
+          <Field id="gender" label="Gender" optional><Select id="gender" name="gender" defaultValue={text('gender')}><option value="">Not chosen</option>{GENDERS.map((one) => <option key={one} value={one}>{one}</option>)}</Select></Field>
+          <Field id="email" label="Email" optional><Input id="email" name="email" type="email" defaultValue={text('email')} maxLength={254} autoComplete="off" /></Field>
+          <Field id="relative_name" label="Father, mother or spouse" optional><Input id="relative_name" name="relative_name" defaultValue={text('relative_name')} maxLength={200} autoComplete="off" /></Field>
+          <Field id="marital_status" label="Marital status" optional><Select id="marital_status" name="marital_status" defaultValue={text('marital_status')}><option value="">Not chosen</option>{MARITAL.map((one) => <option key={one} value={one}>{one}</option>)}</Select></Field>
+          <Field id="blood_group" label="Blood group" optional><Select id="blood_group" name="blood_group" defaultValue={text('blood_group')}><option value="">Not chosen</option>{BLOOD_GROUPS.map((one) => <option key={one} value={one}>{one}</option>)}</Select></Field>
           <Field id="emergency_contact" label="Call in an emergency" optional><Input id="emergency_contact" name="emergency_contact" defaultValue={text('emergency_contact')} placeholder="Name and phone" maxLength={200} /></Field>
         </div>
         <label className="flex items-center gap-3"><input type="checkbox" name="whatsapp" defaultChecked={!saved?.whatsapp_off} className="size-5 shrink-0 accent-primary" />Gets WhatsApp notices from the school</label>
         <Field id="address" label="Address" optional><Textarea id="address" name="address" rows={2} defaultValue={text('address')} maxLength={500} /></Field>
+        <Field id="home_address" label="Permanent address, if it is another" optional><Textarea id="home_address" name="home_address" rows={2} defaultValue={text('home_address')} maxLength={500} /></Field>
         <Field id="note" label="Note" optional hint="Only HR and the super admin read it."><Textarea id="note" name="note" rows={2} defaultValue={text('note')} maxLength={1000} aria-describedby="note-hint" /></Field>
       </section>
+      {!saved && <p className="text-muted-foreground">{kind === 'Teaching' ? 'Education, earlier jobs' : 'Earlier jobs'}, documents and the salary come next, on the saved record.</p>}
       <Message message={message} />
       <Button disabled={pending}>{pending ? 'Saving…' : saved ? 'Save changes' : 'Add staff record'}</Button>
     </form>
