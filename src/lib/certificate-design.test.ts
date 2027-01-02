@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { checkDesign, DEFAULT_DESIGNS, designColors, frame, nameLook, PLACEHOLDERS, readDesign, SAMPLE, STYLES, wordingLines, wordingProblem, type Style } from './certificate-design.ts'
+import { checkDesign, DEFAULT_DESIGNS, designColors, frame, inlineName, nameLook, PLACEHOLDERS, readDesign, SAMPLE, STYLES, wordingLines, wordingProblem, type Style } from './certificate-design.ts'
 import { CERTIFICATE_TYPES, type CertificateDetails } from './certificates.ts'
 
 const details: CertificateDetails = {
@@ -57,6 +57,10 @@ test('the name is marked for its own typeface', () => {
   assert.equal(nameLook('allura', 'José D’Souza').family, 'Allura')
   assert.equal(nameLook('allura', 'आशा').family, null)
   assert.equal(nameLook('plain', 'Asha').weight, 700)
+  // Certificates from before the choice keep the name as it was.
+  assert.equal(inlineName('plain', 'Asha', 14), null)
+  assert.equal(inlineName('vibes', 'आशा', 14), null)
+  assert.deepEqual(inlineName('vibes', 'Asha', 20), { family: 'Great Vibes', points: 25 })
 })
 
 test('the logo keeps to sizes and places that fit', () => {

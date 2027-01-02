@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import { designColors, frame, INLINE, MARGINS, NAME_FONTS, nameLook, needsLine, paperSize, RIBBON, SAMPLE, SAMPLE_DATE, textSizes, wordingLines, type Design } from '@/lib/certificate-design'
+import { designColors, frame, INLINE, inlineName, MARGINS, NAME_FONTS, nameLook, needsLine, paperSize, RIBBON, SAMPLE, SAMPLE_DATE, textSizes, wordingLines, type Design } from '@/lib/certificate-design'
 import { SIGNATURE, signKey } from '@/lib/certificate-signatures'
 import { transferLines, type CertificateType } from '@/lib/certificates'
 import { formatDate } from '@/lib/dates'
@@ -16,6 +16,7 @@ const FACES = Object.values(NAME_FONTS).flatMap(({ name, file }) => (file ? [`@f
 export const NameFaces = () => <style href="certificate-names" precedence="default">{FACES}</style>
 
 const written = (font: Design['nameFont'], text: string, points: number) => { const { family, size, weight } = nameLook(font, text); return { fontFamily: family ? `'${family}'` : undefined, fontSize: points * size, fontWeight: weight } }
+const within = (font: Design['nameFont'], text: string, points: number) => { const look = inlineName(font, text, points); return look ? { fontFamily: `'${look.family}'`, fontSize: look.points, fontWeight: 400, lineHeight: 1 } : undefined }
 
 /** A certificate with an invented student, drawn in the PDF's points and scaled to the place it has. certificate-pdf.tsx prints the same. Change both together. */
 export function CertificatePreview({ type, design, school, background, signatures, className }: { type: CertificateType; design: Design; school: PreviewSchool; background: string | null; signatures: PreviewSignatures | null; className?: string }) {
@@ -51,14 +52,14 @@ export function CertificatePreview({ type, design, school, background, signature
             <div style={{ fontSize: transfer ? 20 : sizes.title, fontWeight: 700, color: colors.main, textAlign: 'center', lineHeight: 1.2, marginTop: transfer ? 4 : centred ? 0 : 50 }}>{design.title}</div>
             {transfer ? (
               <div style={{ marginTop: 6 }}>
-                {transferLines(details).map(({ label, value }, i) => <div key={label} style={{ display: 'grid', gridTemplateColumns: '18px 205px 1fr', gap: 8, borderBottom: '0.5px solid #8391b3', padding: '4px 0' }}><span>{i + 1}.</span><span>{label}</span><strong style={i ? undefined : { ...written(design.nameFont, value, 15), lineHeight: 1 }}>{value}</strong></div>)}
+                {transferLines(details).map(({ label, value }, i) => <div key={label} style={{ display: 'grid', gridTemplateColumns: '18px 205px 1fr', gap: 8, borderBottom: '0.5px solid #8391b3', padding: '4px 0' }}><span>{i + 1}.</span><span>{label}</span><strong style={i ? undefined : within(design.nameFont, value, 15)}>{value}</strong></div>)}
                 <div style={{ marginTop: 8 }}>The details above are taken from the records of the school.</div>
               </div>
             ) : (
               <div style={{ display: 'grid', gap: sizes.gap, marginTop: centred ? 14 : 36, padding: centred ? (design.landscape ? '0 90px' : '0 30px') : 0 }}>
                 {wordingLines(design.wording, details, SAMPLE_DATE).map(({ text, large, parts }, i) => (
                   <div key={i} style={{ textAlign: large ? 'center' : align, ...(large ? written(design.nameFont, text, sizes.name) : { fontSize: sizes.body }), lineHeight: large ? 1.25 : 1.6 }}>
-                    {large ? text : parts.map((part, at) => (part.name ? <span key={at} style={{ ...written(design.nameFont, part.text, sizes.body * INLINE), lineHeight: 1 }}>{part.text}</span> : part.text))}
+                    {large ? text : parts.map((part, at) => (part.name ? <span key={at} style={within(design.nameFont, part.text, sizes.body * INLINE)}>{part.text}</span> : part.text))}
                   </div>
                 ))}
               </div>

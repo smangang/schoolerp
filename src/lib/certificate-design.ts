@@ -28,6 +28,12 @@ export function nameLook(font: NameFont, name: string): { family: string | null;
   return file ? { family, size, weight: 400 } : { family: null, size: 1, weight: 700 }
 }
 
+/** A name within a sentence or a line. Only a cursive one is larger, so a plain one stays as it was before there was a choice. */
+export function inlineName(font: NameFont, name: string, points: number): { family: string; points: number } | null {
+  const { family, size } = nameLook(font, name)
+  return family ? { family, points: points * size } : null
+}
+
 export const LOGO_PLACES = {
   beside: 'Next to the school’s name',
   above: 'Above the school’s name',

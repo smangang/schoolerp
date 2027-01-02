@@ -1,7 +1,7 @@
 import 'server-only'
 import { Fragment } from 'react'
 import { Document, Image, Page, Path, StyleSheet, Svg, Text, View } from '@react-pdf/renderer'
-import { designColors, frame, INLINE, MARGINS, nameLook, needsLine, paperSize, RIBBON, textSizes, wordingLines, type Design } from '@/lib/certificate-design'
+import { designColors, frame, INLINE, inlineName, MARGINS, nameLook, needsLine, paperSize, RIBBON, textSizes, wordingLines, type Design } from '@/lib/certificate-design'
 import { pngSize, SIGNATURE, signKey, type Signatures } from '@/lib/certificate-signatures'
 import { CERTIFICATE_LABEL, transferLines, type CertificateDetails, type CertificateType } from '@/lib/certificates'
 import { formatDate } from '@/lib/dates'
@@ -51,6 +51,8 @@ function CertificateSheet({ sheet, shared }: { sheet: Sheet; shared: Shared }) {
   const inked = design.signs.map((sign) => { const own = sheet.signatures?.[signKey(sign)], picture = own && shared.signatures.get(own.path); return picture ? { picture, name: own.name } : null })
   const foot = place === 'foot', room = Math.max(inked.some(Boolean) ? SIGNATURE.height + 2 : 0, foot ? size - 24 : 0)
   const written = (text: string, points: number) => { const { family, size, weight } = nameLook(design.nameFont, text); return { ...(family && { fontFamily: family }), fontSize: points * size, fontWeight: weight } }
+  const within = (text: string, points: number) => { const look = inlineName(design.nameFont, text, points); return look && { fontFamily: look.family, fontSize: look.points, fontWeight: 400 as const } }
+  const transferName = transfer && within(details.name, 15)
   return (
     <Page size="A4" orientation={design.landscape ? 'landscape' : 'portrait'} style={[s.page, { paddingHorizontal: x, paddingVertical: y }]}>
       <View fixed style={{ position: 'absolute', left: 0, top: 0, width, height }}>
@@ -91,7 +93,7 @@ function CertificateSheet({ sheet, shared }: { sheet: Sheet; shared: Shared }) {
               <View key={label} style={s.line} wrap={false}>
                 <Text style={{ width: 18 }}>{i + 1}.</Text>
                 <Text style={{ width: 205 }}>{label}</Text>
-                <Text style={[{ flex: 1, fontWeight: 700 }, i ? {} : { ...written(value, 15), lineHeight: 1 }]}>{value}</Text>
+                <Text style={[{ flex: 1, fontWeight: 700 }, !i && transferName ? { ...transferName, lineHeight: 1 } : {}]}>{value}</Text>
               </View>
             ))}
             <Text style={{ marginTop: 8 }}>The details above are taken from the records of the school.</Text>
@@ -100,7 +102,7 @@ function CertificateSheet({ sheet, shared }: { sheet: Sheet; shared: Shared }) {
           <View style={{ marginTop: centred ? 14 : 36, gap: sizes.gap, paddingHorizontal: centred ? (design.landscape ? 90 : 30) : 0 }}>
             {wordingLines(design.wording, details, sheet.issued_date).map(({ text, large, parts }, i) => (
               <Text key={i} style={{ textAlign: centred || large ? 'center' : 'left', ...(large ? written(text, sizes.name) : { fontSize: sizes.body }), lineHeight: large ? 1.25 : 1.6 }}>
-                {large ? text : parts.map((part, at) => (part.name ? <Text key={at} style={written(part.text, sizes.body * INLINE)}>{part.text}</Text> : part.text))}
+                {large ? text : parts.map((part, at) => (part.name ? <Text key={at} style={within(part.text, sizes.body * INLINE) ?? {}}>{part.text}</Text> : part.text))}
               </Text>
             ))}
           </View>
