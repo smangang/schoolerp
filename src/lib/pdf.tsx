@@ -2,10 +2,12 @@ import 'server-only'
 import path from 'node:path'
 import { Font, Image, renderToBuffer, StyleSheet, Text, View } from '@react-pdf/renderer'
 import { createClient } from './supabase/server'
+import { NAME_FONTS } from './certificate-design'
 import type { SiteInfo } from './site'
 
 const font = (name: string) => path.join(process.cwd(), 'public', 'fonts', `anek-latin-${name}.ttf`)
 Font.register({ family: 'Anek Latin', fonts: [{ src: font('regular') }, { src: font('bold'), fontWeight: 700 }] })
+for (const { name, file } of Object.values(NAME_FONTS)) if (file) Font.register({ family: name, src: path.join(process.cwd(), 'public', 'fonts', `${file}.ttf`) })
 // Names are never split over two lines with a hyphen.
 Font.registerHyphenationCallback((word) => [word])
 
@@ -17,7 +19,7 @@ export const RED = '#a8261d'
 export interface PdfImage { data: Buffer; format: 'jpg' | 'png' }
 
 /** A stored photo for a PDF, or null when it is missing or of a type PDFs cannot hold. */
-export async function readImage(bucket: 'students' | 'school-assets', file: string | null): Promise<PdfImage | null> {
+export async function readImage(bucket: 'students' | 'school-assets' | 'signatures', file: string | null): Promise<PdfImage | null> {
   const format = file?.split('.').pop()
   if (!file || (format !== 'jpg' && format !== 'png')) return null
   const { data, error } = await (await createClient()).storage.from(bucket).download(file)

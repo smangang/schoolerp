@@ -58,6 +58,7 @@ const MORE: (SearchPage & { admin?: boolean })[] = [
   { href: '/staff/new', label: 'Add a staff record', group: 'Staff', admin: true },
   { href: '/admin/staff/new', label: 'Create a staff account', group: 'Staff', admin: true },
   { href: '/exams/new', label: 'Add an exam', group: 'Teaching', admin: true },
+  { href: '/admin/students/certificates/signatures', label: 'Signatures on certificates', group: 'Students' },
   { href: '/portal/password', label: 'Change your password' },
 ]
 

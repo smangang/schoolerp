@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { checkDesign, DEFAULT_DESIGNS, designColors, frame, PLACEHOLDERS, readDesign, SAMPLE, STYLES, wordingLines, wordingProblem, type Style } from './certificate-design.ts'
+import { checkDesign, DEFAULT_DESIGNS, designColors, frame, nameLook, PLACEHOLDERS, readDesign, SAMPLE, STYLES, wordingLines, wordingProblem, type Style } from './certificate-design.ts'
 import { CERTIFICATE_TYPES, type CertificateDetails } from './certificates.ts'
 
 const details: CertificateDetails = {
@@ -48,4 +48,24 @@ test('frames stay on the paper, and text can be read', () => {
   for (const style of Object.keys(STYLES) as Style[]) for (const landscape of [true, false]) {
     for (const { d } of frame({ style, landscape, signs: ['Principal'] }, colors)) assert.doesNotMatch(d, /NaN|undefined|-\d{2,}(?!\.?\d* 0Z)/, style)
   }
+})
+
+test('the name is marked for its own typeface', () => {
+  const [line] = wordingLines('Given to {name}, [child of {parent}]', details, '2027-01-02')
+  assert.deepEqual(line.parts, [{ text: 'Given to ', name: false }, { text: 'Asha Devi', name: true }, { text: ', child of Mina Devi', name: false }])
+  assert.equal(line.text, 'Given to Asha Devi, child of Mina Devi')
+  assert.equal(nameLook('allura', 'José D’Souza').family, 'Allura')
+  assert.equal(nameLook('allura', 'आशा').family, null)
+  assert.equal(nameLook('plain', 'Asha').weight, 700)
+})
+
+test('the logo keeps to sizes and places that fit', () => {
+  const size = (type: 'TC' | 'Merit', given: object) => { const checked = checkDesign(type, given); return 'design' in checked ? checked.design.logoSize : checked.error }
+  assert.equal(size('TC', { logoSize: 500 }), 72)
+  assert.equal(size('Merit', { logoSize: 500, landscape: false }), 130)
+  assert.equal(size('Merit', { logoSize: 1 }), 30)
+  assert.ok('error' in checkDesign('Merit', { logoSize: 'x' }))
+  assert.ok('error' in checkDesign('Merit', { logoPlace: 'moon' }))
+  assert.ok('error' in checkDesign('TC', { logoPlace: 'foot' }))
+  assert.ok('error' in checkDesign('Merit', { nameFont: 'Comic' }))
 })
