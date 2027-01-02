@@ -11,6 +11,13 @@ export const CONTRACTS = ['Permanent', 'Temporary', 'PartTime'] as const
 export type Contract = (typeof CONTRACTS)[number]
 export const CONTRACT_LABEL: Record<Contract, string> = { Permanent: 'Permanent', Temporary: 'Temporary', PartTime: 'Part time' }
 
+export const GENDERS = ['Female', 'Male', 'Other'] as const
+export const MARITAL = ['Single', 'Married', 'Other'] as const
+export const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const
+export const TEACHER_LEVELS = ['PrePrimary', 'PRT', 'TGT', 'PGT'] as const
+export const TEACHER_LEVEL_LABEL: Record<(typeof TEACHER_LEVELS)[number], string> = { PrePrimary: 'Pre-primary teacher', PRT: 'Primary teacher (PRT)', TGT: 'Trained graduate teacher (TGT)', PGT: 'Postgraduate teacher (PGT)' }
+export const DEPARTMENTS = ['Teaching', 'Office', 'Library', 'Laboratory', 'Sports', 'Transport', 'Security', 'Cleaning', 'Kitchen', 'Hostel']
+
 export const JOB_TITLES = ['Principal', 'Vice principal', 'Teacher', 'Librarian', 'Lab assistant', 'Office assistant', 'Accountant', 'HR officer', 'Bus driver', 'Bus attendant', 'Cleaner', 'Guard', 'Gardener', 'Cook']
 export const ALLOWANCES = ['House rent', 'Travel', 'Medical', 'Special allowance', 'Class teacher allowance']
 export const DEDUCTIONS = ['Income tax (TDS)', 'Loan', 'Insurance', 'School bus', 'Staff quarters', 'Fine']
@@ -26,6 +33,8 @@ export interface Employee {
   id: string; employee_no: number; profile_id: string | null; full_name: string; kind: StaffKind; job_title: string; contract: Contract
   joined_on: string; left_on: string | null; phone: string | null; address: string | null; birth_date: string | null; qualification: string | null; emergency_contact: string | null
   bank_name: string | null; bank_account: string | null; bank_ifsc: string | null; pan: string | null; uan: string | null; pf: boolean; pt: boolean; whatsapp_off: boolean; note: string | null
+  email: string | null; gender: (typeof GENDERS)[number] | null; marital_status: (typeof MARITAL)[number] | null; relative_name: string | null; blood_group: (typeof BLOOD_GROUPS)[number] | null; home_address: string | null
+  department: string | null; work_hours: string | null; teacher_level: (typeof TEACHER_LEVELS)[number] | null; teaches: string | null
 }
 export type EmployeeInput = Omit<Employee, 'id' | 'employee_no'>
 
@@ -40,6 +49,7 @@ export function checkEmployee(form: FormData, now = today()): { value: EmployeeI
   const full_name = text('full_name'), job_title = text('job_title').replace(/\s+/g, ' ')
   const kind = KINDS.find((one) => one === text('kind')), contract = CONTRACTS.find((one) => one === text('contract'))
   const joined_on = text('joined_on'), left_on = text('left_on'), birth_date = text('birth_date'), phone = text('phone'), profile_id = text('profile_id')
+  const email = text('email').toLowerCase(), pick = <T extends string>(key: string, list: readonly T[]) => list.find((one) => one === text(key)) ?? null
   const bank_account = solid('bank_account'), bank_ifsc = solid('bank_ifsc'), pan = solid('pan'), uan = solid('uan'), pf = form.get('pf') === 'on'
   if (!full_name || full_name.length > 200) return { error: 'Enter the person’s full name.' }
   if (!kind) return { error: 'Choose teaching or non-teaching.' }
@@ -49,17 +59,22 @@ export function checkEmployee(form: FormData, now = today()): { value: EmployeeI
   if (left_on && (!isDate(left_on) || left_on < joined_on)) return { error: 'The last day is before the day of joining.' }
   if (birth_date && (!isDate(birth_date) || birth_date >= now || birth_date < '1920-01-01')) return { error: 'Check the date of birth.' }
   if (phone && !/^[0-9+() -]{6,20}$/.test(phone)) return { error: 'Check the phone number, or leave it empty.' }
+  if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return { error: 'Check the email address, or leave it empty.' }
   if (bank_account && !/^\d{6,20}$/.test(bank_account)) return { error: 'The account number has 6 to 20 digits.' }
   if (bank_ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bank_ifsc)) return { error: 'The IFSC has 11 letters and digits, such as SBIN0001234.' }
   if (pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(pan)) return { error: 'The PAN has 10 letters and digits, such as ABCDE1234F.' }
   if (uan && !/^\d{12}$/.test(uan)) return { error: 'The UAN has 12 digits.' }
-  const long = ([['address', 500, 'address'], ['qualification', 200, 'qualification'], ['emergency_contact', 200, 'emergency contact'], ['bank_name', 80, 'name of the bank'], ['note', 1000, 'note']] as const).find(([key, most]) => text(key).length > most)
+  const long = ([['address', 500, 'address'], ['qualification', 200, 'qualification'], ['emergency_contact', 200, 'emergency contact'], ['bank_name', 80, 'name of the bank'], ['note', 1000, 'note'],
+    ['relative_name', 200, 'name of the father, mother or spouse'], ['home_address', 500, 'permanent address'], ['department', 80, 'department'], ['work_hours', 80, 'hours of work'], ['teaches', 200, 'subjects']] as const).find(([key, most]) => text(key).length > most)
   if (long) return { error: `Shorten the ${long[2]} to ${long[1]} letters.` }
   if (profile_id && !UUID.test(profile_id)) return { error: 'Choose the sign-in account again.' }
   return { value: {
     full_name, kind, job_title, contract, joined_on, left_on: left_on || null, birth_date: birth_date || null, phone: phone || null, profile_id: profile_id || null,
     address: text('address') || null, qualification: text('qualification') || null, emergency_contact: text('emergency_contact') || null, bank_name: text('bank_name') || null,
     bank_account: bank_account || null, bank_ifsc: bank_ifsc || null, pan: pan || null, uan: uan || null, pf, pt: form.get('pt') === 'on', whatsapp_off: form.get('whatsapp') !== 'on', note: text('note') || null,
+    email: email || null, gender: pick('gender', GENDERS), marital_status: pick('marital_status', MARITAL), relative_name: text('relative_name') || null, blood_group: pick('blood_group', BLOOD_GROUPS), home_address: text('home_address') || null,
+    department: text('department') || null, work_hours: text('work_hours') || null,
+    teacher_level: kind === 'Teaching' ? pick('teacher_level', TEACHER_LEVELS) : null, teaches: kind === 'Teaching' ? text('teaches') || null : null,
   } }
 }
 

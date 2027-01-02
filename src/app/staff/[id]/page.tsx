@@ -1,111 +1,118 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
-import { ROLES } from '@/app/admin/staff/roles'
-import { Pager } from '@/components/pager'
-import { isUuid } from '@/lib/admission-form'
+import { buttonVariants } from '@/components/ui/button'
 import { formatDate, today } from '@/lib/dates'
-import { money, monthName } from '@/lib/fees'
-import { address, readPage, slicePage, type Query } from '@/lib/paging'
-import { salaryTotal, staffNo, STAFF_KIND_LABEL, type PayLine, type Payslip } from '@/lib/payroll'
-import { getSession } from '@/lib/session'
-import type { StaffRole } from '@/lib/staff-roles'
-import { createClient } from '@/lib/supabase/server'
-import { getEmployee, getStaff, type Advance, type Salary } from '../data'
-import { RecordForm } from '../record-form'
-import { AdvanceForm, ChangeAdvance, DeleteRecord, RemoveSalary, SalaryForm } from './pay-forms'
+import { fileLabels } from '@/lib/homework'
+import { CONTRACT_LABEL, TEACHER_LEVEL_LABEL } from '@/lib/payroll'
+import { DOCUMENT_LABEL, EDUCATION_LABEL, experience, monthsWorked, spell, validity } from '@/lib/staff-details'
+import { getBackground } from '../data'
+import { DocumentEntry, EducationEntry, JobEntry } from './entry-forms'
+import { openRecord, RecordFrame } from './frame'
 
 export const metadata: Metadata = { title: 'Staff record' }
 
-const PAGE = 12
-const words = (lines: PayLine[]) => lines.map(({ name, amount }) => `${name} ${money(amount)}`).join(', ')
+type Facts = [label: string, value: string | null | undefined][]
+const filled = (facts: Facts) => facts.filter(([, value]) => value)
+const card = 'divide-y rounded-lg border bg-card'
+const empty = 'rounded-lg border border-dashed border-input p-6 text-muted-foreground'
 
-export default async function RecordPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Query> }) {
+function FactList({ id, title, facts }: { id: string; title: string; facts: Facts }) {
+  const shown = filled(facts)
+  return shown.length > 0 && (
+    <section aria-labelledby={id}>
+      <h2 id={id} className="mb-3 text-xl font-bold">{title}</h2>
+      <dl className="grid gap-x-8 gap-y-3 rounded-lg border bg-card px-5 py-4 sm:grid-cols-2">
+        {shown.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-muted-foreground">{label}</dt><dd className="break-words whitespace-pre-line">{value}</dd></div>)}
+      </dl>
+    </section>
+  )
+}
+
+export default async function RecordPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const person = isUuid(id) ? await getEmployee(id) : null
-  if (!person) notFound()
-  const supabase = await createClient(), now = today()
-  const [session, { accounts }, salaries, advances, slips, runs, account] = await Promise.all([
-    getSession(), getStaff(),
-    supabase.from('staff_salaries').select('starts, basic, da, allowances, deductions, set_at').eq('employee_id', id).order('starts', { ascending: false }).returns<Salary[]>(),
-    supabase.rpc('advance_list', { employee: id }),
-    supabase.from('payslips').select('id, month, net, days, payment_id').eq('employee_id', id).order('month', { ascending: false }).returns<Pick<Payslip, 'id' | 'month' | 'net' | 'days' | 'payment_id'>[]>(),
-    supabase.from('payroll_runs').select('month').eq('status', 'Approved').order('month', { ascending: false }).limit(1).returns<{ month: string }[]>(),
-    person.profile_id ? supabase.from('profiles').select('id, full_name, role, phone').eq('id', person.profile_id).maybeSingle<{ id: string; full_name: string; role: StaffRole; phone: string | null }>() : null,
-  ])
-  const error = salaries.error ?? advances.error ?? slips.error ?? runs.error ?? account?.error
-  if (error) throw new Error(`Reading a staff record failed: ${error.message}`)
-  const paid = slicePage(slips.data!, readPage(await searchParams), PAGE)
-  const own = session?.role !== 'super_admin' && person.profile_id === session?.id
-  const choices = [...(account?.data ? [{ id: account.data.id, name: account.data.full_name, role: account.data.role, phone: account.data.phone }] : []), ...accounts].filter((one) => session?.role === 'super_admin' || one.id !== session?.id)
-    .map(({ id, name, role, phone }) => ({ id, name, label: ROLES[role]?.label ?? 'Staff', phone, teaching: role === 'teacher' }))
-  const approved = runs.data![0]?.month ?? '', month = `${now.slice(0, 7)}-01`
-  const current = salaries.data!.find(({ starts }) => starts <= month)
-  // A first salary counts from the month of joining, and a rise from the first month that is still open.
-  const open = approved >= month ? new Date(Date.UTC(Number(approved.slice(0, 4)), Number(approved.slice(5, 7)), 1)).toISOString().slice(0, 7) : month.slice(0, 7)
-  const first = person.joined_on > approved && person.joined_on.slice(0, 7) > '2000' ? person.joined_on.slice(0, 7) : open
-  const link = 'text-primary underline underline-offset-4'
+  const [{ person, own }, { education, jobs, documents }] = await Promise.all([openRecord(id), getBackground(id)])
+  const now = today(), teaching = person.kind === 'Teaching', worked = experience(person, jobs, now)
+  const file = (path: string) => `/staff/${id}/files/${path.split('/').pop()}`
+  const photo = documents.filter(({ kind }) => kind === 'Photo').flatMap(({ file_paths }) => file_paths).find((path) => !path.endsWith('.pdf'))
+  const job: Facts = [
+    ['Job', person.job_title], ['Department', person.department], ['Employed as', CONTRACT_LABEL[person.contract]], ['Hours of work', person.work_hours],
+    ['Joined on', formatDate(person.joined_on)], ['Last day of work', person.left_on && formatDate(person.left_on)],
+    ['Highest qualification', person.qualification], ...(teaching ? [['Teaches as', person.teacher_level && TEACHER_LEVEL_LABEL[person.teacher_level]], ['Subjects', person.teaches]] as Facts : []),
+    [teaching ? 'Teaching experience' : 'Experience', `${spell(worked.total)}${worked.total > worked.here ? `, ${spell(worked.here)} of it here` : ''}`],
+  ]
+  const private_: Facts = [
+    ['Phone', person.phone], ['Email', person.email], ['Date of birth', person.birth_date && formatDate(person.birth_date)], ['Gender', person.gender], ['Father, mother or spouse', person.relative_name], ['Marital status', person.marital_status],
+    ['Blood group', person.blood_group], ['Call in an emergency', person.emergency_contact], ['Address', person.address], ['Permanent address', person.home_address],
+  ]
+  const bank: Facts = [['Account number', person.bank_account], ['IFSC', person.bank_ifsc], ['Bank', person.bank_name], ['PAN', person.pan], ['UAN for Provident Fund', person.uan]]
+  // What someone who never left, and lives at home, has no answer for is not missing.
+  const missing = [...job, ...private_, ...bank].filter(([label, value]) => !value && !['Last day of work', 'Permanent address', 'UAN for Provident Fund'].includes(label)).map(([label]) => label)
+  const row = 'px-5 py-3 break-words'
   return (
-    <main className="mx-auto max-w-3xl space-y-12 px-4 pt-8 pb-16 sm:px-6">
-      <div>
-        <Link href="/staff" className={link}>Staff records</Link>
-        <h1 className="mt-3 text-3xl font-bold break-words">{person.full_name}</h1>
-        <p className="text-muted-foreground">{staffNo(person.employee_no)}, {person.job_title}, {STAFF_KIND_LABEL[person.kind].toLowerCase()}. {person.left_on ? `Until ${formatDate(person.left_on)}` : `Since ${formatDate(person.joined_on)}`}</p>
-        {own && <p className="mt-4 border-l-4 border-wait bg-card px-4 py-3">This is your own record. Only the super admin changes it.</p>}
+    <RecordFrame person={person} own={own} tab="" photo={photo && file(photo)}>
+      <div className="space-y-4">
+        {!own && <Link href={`/staff/${id}/edit`} className={buttonVariants({ variant: 'outline' })}>Change details</Link>}
+        {missing.length > 0 && <p className="text-muted-foreground">Not filled in yet: {missing.join(', ')}.</p>}
       </div>
+      <FactList id="job" title="Job" facts={job} />
+      <FactList id="person" title="Person" facts={private_} />
 
-      <section aria-labelledby="salary" className="space-y-4">
-        <h2 id="salary" className="text-xl font-bold">Salary</h2>
-        {salaries.data!.length ? (
-          <ul className="divide-y rounded-lg border bg-card">
-            {salaries.data!.map((row) => (
-              <li key={row.starts} className="px-5 py-3">
-                <p className="flex flex-wrap justify-between gap-x-6"><span className="font-semibold">From {monthName(row.starts.slice(0, 7))}{row === current && <span className="font-normal text-open">, counts now</span>}</span><strong>{money(salaryTotal(row))} a month</strong></p>
-                <p className="text-muted-foreground">{words([{ name: 'Basic', amount: row.basic }, ...(row.da ? [{ name: 'Dearness allowance', amount: row.da }] : []), ...row.allowances])}{row.deductions.length > 0 && <>. Held back: {words(row.deductions)}</>}</p>
-                {!own && row.starts > approved && <RemoveSalary employee={id} starts={row.starts} name={monthName(row.starts.slice(0, 7))} />}
-              </li>
-            ))}
-          </ul>
-        ) : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">No salary yet. Without one the person is not on the payroll.</p>}
-        {!own && (salaries.data!.length ? <details><summary className={`cursor-pointer ${link}`}>Change the salary</summary><div className="mt-4"><SalaryForm key={current?.set_at} employee={id} current={current ?? salaries.data![0]} month={open} /></div></details> : <SalaryForm employee={id} month={first} />)}
-      </section>
-
-      <section aria-labelledby="advances" className="space-y-4">
-        <h2 id="advances" className="text-xl font-bold">Advances and loans</h2>
-        <p className="text-muted-foreground">The portal holds them back month by month until they are given back. The office enters the money that was handed out under Expenses.</p>
-        {(advances.data as Advance[]).length > 0 && (
-          <ul className="divide-y rounded-lg border bg-card">
-            {(advances.data as Advance[]).map((row) => (
-              <li key={row.id} className="px-5 py-3">
-                <p className="flex flex-wrap justify-between gap-x-6"><span className="font-semibold">{money(row.amount)} on {formatDate(row.given_on)}</span><span className={row.left && !row.closed ? 'font-semibold text-wait' : 'text-muted-foreground'}>{row.closed ? `Ended with ${money(row.left)} left` : row.left ? `${money(row.left)} left` : 'Given back'}</span></p>
-                {row.note && <p className="break-words text-muted-foreground">{row.note}</p>}
-                {!own && !row.closed && row.left > 0 && <ChangeAdvance key={row.monthly} advance={row} />}
-              </li>
-            ))}
-          </ul>
-        )}
-        {!own && <details><summary className={`cursor-pointer ${link}`}>Note a new advance</summary><div className="mt-4"><AdvanceForm employee={id} now={now} /></div></details>}
-      </section>
-
-      {slips.data!.length > 0 && (
-        <section aria-labelledby="slips">
-          <h2 id="slips" className="mb-3 text-xl font-bold">Payslips</h2>
-          <ul className="divide-y rounded-lg border bg-card">
-            {paid.rows.map((slip) => (
-              <li key={slip.id} className="flex flex-wrap justify-between gap-x-6 px-5 py-2.5"><Link href={`/payroll/${slip.month.slice(0, 7)}/${slip.id}`} className={link}>{monthName(slip.month.slice(0, 7))}</Link><span>{money(slip.net)}{slip.payment_id ? <span className="text-open">, paid</span> : <span className="text-muted-foreground">, not paid</span>}</span></li>
-            ))}
-          </ul>
-          <Pager page={paid.page} size={PAGE} total={slips.data!.length} href={(to) => `${address(`/staff/${id}`, { page: to })}#slips`} />
+      {(teaching || education.length > 0) && (
+        <section aria-labelledby="education" className="space-y-4">
+          <h2 id="education" className="text-xl font-bold">Education and training</h2>
+          {education.length ? (
+            <ul className={card}>
+              {education.map((one) => (
+                <li key={one.id} className={row}>
+                  <p className="flex flex-wrap justify-between gap-x-6"><span className="font-semibold">{one.name}{one.subjects && `, ${one.subjects}`}</span>{one.year && <span>{one.year}</span>}</p>
+                  <p className="text-muted-foreground">{[one.name !== EDUCATION_LABEL[one.level] && EDUCATION_LABEL[one.level], one.institute, one.result, one.number && `No. ${one.number}`].filter(Boolean).join(', ')}</p>
+                  {!own && <EducationEntry employee={id} saved={one} />}
+                </li>
+              ))}
+            </ul>
+          ) : <p className={empty}>Nothing yet. Add degrees, the B.Ed., TET or CTET, and courses.</p>}
+          {!own && <EducationEntry employee={id} />}
         </section>
       )}
 
-      {!own && (
-        <section aria-labelledby="record">
-          <h2 id="record" className="mb-4 text-xl font-bold">Record</h2>
-          <RecordForm accounts={choices} now={now} saved={person} />
-          {!slips.data!.length && !(advances.data as Advance[]).length && <div className="mt-8"><DeleteRecord employee={id} name={person.full_name} /></div>}
-        </section>
-      )}
-    </main>
+      <section aria-labelledby="jobs" className="space-y-4">
+        <h2 id="jobs" className="text-xl font-bold">Earlier jobs</h2>
+        {jobs.length ? (
+          <ul className={card}>
+            {jobs.map((one) => (
+              <li key={one.id} className={row}>
+                <p className="flex flex-wrap justify-between gap-x-6"><span className="font-semibold">{one.job_title}, {one.employer}</span><span>{spell(monthsWorked([one]))}</span></p>
+                <p className="text-muted-foreground">{formatDate(one.starts)} to {formatDate(one.ends)}{one.detail && `. ${one.detail}`}{teaching && !one.teaching && '. Not a teaching job'}</p>
+                {!own && <JobEntry employee={id} teacher={teaching} now={now} saved={one} />}
+              </li>
+            ))}
+          </ul>
+        ) : <p className={empty}>No earlier jobs noted.</p>}
+        {!own && <JobEntry employee={id} teacher={teaching} now={now} />}
+      </section>
+
+      <section aria-labelledby="documents" className="space-y-4">
+        <h2 id="documents" className="text-xl font-bold">Documents</h2>
+        {documents.length ? (
+          <ul className={card}>
+            {documents.map((one) => {
+              const state = validity(one.valid_until, now)
+              return (
+                <li key={one.id} className={row}>
+                  <p className="font-semibold">{one.kind === 'Other' ? one.title : DOCUMENT_LABEL[one.kind]}{one.kind !== 'Other' && one.title && <span className="font-normal">, {one.title}</span>}</p>
+                  {(one.number || one.valid_until) && <p className="text-muted-foreground">{one.number && (one.kind === 'Aadhaar' ? `Ends in ${one.number}` : `No. ${one.number}`)}{one.number && one.valid_until && '. '}{one.valid_until && <span className={state === 'over' ? 'font-semibold text-closed' : state === 'soon' ? 'font-semibold text-wait' : undefined}>{state === 'over' ? 'Ran out on' : 'Valid until'} {formatDate(one.valid_until)}</span>}</p>}
+                  <p className="flex flex-wrap gap-x-5">{fileLabels(one.file_paths).map(({ name, label }) => <a key={name} href={file(name)} target="_blank" className="text-primary underline underline-offset-4">{label}</a>)}</p>
+                  {!own && <DocumentEntry key={one.file_paths.join()} employee={id} kind={person.kind} saved={one} />}
+                </li>
+              )
+            })}
+          </ul>
+        ) : <p className={empty}>No documents yet. Add photos or PDFs of the originals, so that they are at hand later.</p>}
+        {!own && <DocumentEntry employee={id} kind={person.kind} />}
+      </section>
+
+      <FactList id="bank" title="Bank and tax" facts={bank} />
+      {person.note && <FactList id="note" title="Note" facts={[['Only HR and the super admin read it', person.note]]} />}
+    </RecordFrame>
   )
 }

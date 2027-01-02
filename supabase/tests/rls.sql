@@ -1182,6 +1182,35 @@ select pg_temp.check_allowed('hr adds staff', $$insert into employees (id, emplo
   ('e0000000-0000-0000-0000-000000000002', 1, null, 'Driver', 'NonTeaching', 'Driver', pg_temp.pay_month(1) + 9, false)$$);
 select pg_temp.check_refused('hr adds the own record', $$insert into employees (employee_no, profile_id, full_name, kind, job_title, joined_on) values (1, '00000000-0000-0000-0000-0000000000f1', 'HR', 'NonTeaching', 'HR', '2020-01-01')$$);
 select pg_temp.check_refused('a parent account on a staff record', $$insert into employees (employee_no, profile_id, full_name, kind, job_title, joined_on) values (1, '00000000-0000-0000-0000-000000000005', 'X', 'Teaching', 'X', '2020-01-01')$$);
+select pg_temp.check_allowed('hr adds the details', $$insert into staff_education (id, employee_id, level, name) values ('e1000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000001', 'Graduate', 'B.A.')$$);
+select pg_temp.check_allowed('hr adds an earlier job', $$insert into staff_jobs (id, employee_id, employer, job_title, starts, ends) values (gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', 'X', 'Teacher', '2015-01-01', '2016-01-01')$$);
+select pg_temp.check_allowed('hr adds a document', $$insert into staff_documents (id, employee_id, kind, number, file_paths) values ('e2000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000001', 'Aadhaar', '9012', '{e/a.pdf}')$$);
+select pg_temp.check_refused('a whole Aadhaar number', $$update staff_documents set number = '123456789012'$$);
+select pg_temp.check_refused('a document without a file', $$insert into staff_documents (id, employee_id, kind, file_paths) values (gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', 'Pan', '{}')$$);
+select pg_temp.check_allowed('hr stores staff files', $$insert into storage.objects (bucket_id, name) values ('staff', 'e/a.pdf'), ('staff', 'e/unused.pdf')$$);
+reset role;
+insert into employees (id, employee_no, profile_id, full_name, kind, job_title, joined_on) values ('e0000000-0000-0000-0000-0000000000f1', 1, '00000000-0000-0000-0000-0000000000f1', 'HR', 'NonTeaching', 'HR', '2020-01-01');
+insert into staff_education (id, employee_id, level, name) values ('e1000000-0000-0000-0000-0000000000f1', 'e0000000-0000-0000-0000-0000000000f1', 'Graduate', 'B.A.');
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000f1');
+select pg_temp.check_refused('hr adds to the own details', $$insert into staff_education (id, employee_id, level, name) values (gen_random_uuid(), 'e0000000-0000-0000-0000-0000000000f1', 'Doctorate', 'Ph.D.')$$);
+select pg_temp.check_count('hr reads the own details', $$select 1 from staff_education where employee_id = 'e0000000-0000-0000-0000-0000000000f1'$$, 1);
+select pg_temp.check_refused('hr changes the own details', $$update staff_education set name = 'Ph.D.' where employee_id = 'e0000000-0000-0000-0000-0000000000f1'$$);
+select pg_temp.check_refused('hr moves details to the own record', $$update staff_education set employee_id = 'e0000000-0000-0000-0000-0000000000f1' where id = 'e1000000-0000-0000-0000-000000000001'$$);
+do $$
+declare person text;
+begin
+  -- The clerk, a teacher, a parent
+  foreach person in array array['02', '03', '05'] loop
+    perform pg_temp.act_as('00000000-0000-0000-0000-0000000000' || person);
+    perform pg_temp.check_count(person || ' sees no staff details', 'select id from staff_education union all select id from staff_jobs union all select id from staff_documents', 0);
+    perform pg_temp.check_count(person || ' sees no staff files', $q$select 1 from storage.objects where bucket_id = 'staff'$q$, 0);
+    perform pg_temp.check_refused(person || ' adds staff details', $q$insert into staff_education (id, employee_id, level, name) values (gen_random_uuid(), 'e0000000-0000-0000-0000-000000000001', 'Graduate', 'X')$q$);
+    perform pg_temp.check_refused(person || ' stores staff files', $q$insert into storage.objects (bucket_id, name) values ('staff', 'e/x.pdf')$q$);
+  end loop;
+end $$;
+reset role;
+delete from employees where id = 'e0000000-0000-0000-0000-0000000000f1';
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000f1');
 select pg_temp.check_refused('hr writes a salary past the rules', $$insert into staff_salaries (employee_id, starts, basic) values ('e0000000-0000-0000-0000-000000000001', '2020-01-01', 1)$$);
 select pg_temp.check_allowed('hr sets salaries', $$select set_salary('e0000000-0000-0000-0000-000000000001', pg_temp.pay_month(1), 20000, 0, '[{"name":"House rent","amount":4000}]', '[{"name":"Income tax","amount":500}]'), set_salary('e0000000-0000-0000-0000-000000000002', pg_temp.pay_month(1), 9000, 0, '[]', '[]')$$);
 select pg_temp.check_refused('an allowance below zero', $$select set_salary('e0000000-0000-0000-0000-000000000001', pg_temp.pay_month(1), 20000, 0, '[{"name":"X","amount":-5}]', '[]')$$);

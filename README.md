@@ -256,13 +256,19 @@ Everyone lands on their own dashboard after signing in. Figures lead to the scre
 HR and the super admin work here. HR cannot change their own record, salary or payslip, and teachers and accountants cannot open these screens.
 
 1. Under **Staff records**, add everyone the school pays, teaching and non-teaching, with or without a sign-in account. Enter the bank
-   account, and under **Salary** the basic pay, dearness allowance, other allowances and what is held back each month.
+   account, and under **Salary and payslips** the basic pay, dearness allowance, other allowances and what is held back each month.
 2. Under **Payroll**, **PF and professional tax**, check the PF shares and the salary limit, and copy the professional tax slabs of your state. Until
    the slabs are filled in, no professional tax is held back. Ask the school's accountant to confirm both.
 3. **Prepare salaries** works out a month. Open a person to enter unpaid days, extra pay or a deduction for this month only.
 4. HR sends the month for approval. Only the super admin approves it, or sends it back with a message.
 5. Pay the people with **List for the bank**, then tick them and choose **Mark as paid**. The portal itself sends no money.
 
+- **Details** on a record holds the person, job, address, bank and emergency contact of everyone. Teaching staff also have the level and subjects
+  they teach, their degrees, TET or CTET, training, and teaching experience, which the portal adds up from the earlier jobs.
+- **Documents** keeps photos and PDFs of originals, such as degrees, appointment letters, police verification and driving licences, up to
+  5 files of 10 MB for each. Only HR and the super admin can open them. One that runs out within 30 days is marked on the record.
+- Of an Aadhaar number the portal keeps only the last 4 digits. Attach a masked copy, and not a full one.
+- The Excel file of the staff records has sheets for education, earlier jobs and documents.
 - A month always counts 30 days. Someone who joins or leaves in the month is paid a thirtieth for each calendar day at work.
 - PF is worked out on basic and dearness allowance, for those whose record says so. ESI and income tax are not worked out; enter them as
   deductions if they apply.

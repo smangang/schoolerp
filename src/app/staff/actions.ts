@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { isUuid } from '@/lib/admission-form'
 import { checkAdvance, checkEmployee, checkSalary, isMonth, wholeRupees } from '@/lib/payroll'
 import { hrClient, payrollProblem } from '@/lib/payroll-client'
+import { removeFiles } from '@/lib/store-files'
 import type { ActionOutcome } from '@/lib/use-action'
 
 const REFUSED = { error: 'The change was not saved. Sign in again and retry.' }
@@ -31,7 +32,7 @@ export async function changeEmployee(id: string, form: FormData): Promise<Action
   if (error) return saveProblem(error)
   if (!data.length) return OWN
   revalidatePath('/staff', 'layout')
-  return { done: 'Saved' }
+  redirect(`/staff/${id}`)
 }
 
 function saveProblem(error: { code: string; message: string }): ActionOutcome {
@@ -43,9 +44,11 @@ function saveProblem(error: { code: string; message: string }): ActionOutcome {
 export async function deleteEmployee(id: string): Promise<ActionOutcome> {
   const hr = await hrClient()
   if (!hr || !isUuid(id)) return REFUSED
+  const { data: papers } = await hr.supabase.from('staff_documents').select('file_paths').eq('employee_id', id).returns<{ file_paths: string[] }[]>()
   const { data, error } = await hr.supabase.from('employees').delete().eq('id', id).select('id')
   if (error?.code === '23503') return { error: 'This person has payslips or advances, so the record stays. Enter the last day of work instead.' }
   if (error || !data.length) return error ? saveProblem(error) : OWN
+  await removeFiles(hr.supabase, 'staff', (papers ?? []).flatMap(({ file_paths }) => file_paths))
   revalidatePath('/staff', 'layout')
   redirect('/staff')
 }
