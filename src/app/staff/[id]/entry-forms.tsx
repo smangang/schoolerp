@@ -15,8 +15,10 @@ import { removeEntry, saveDocument, saveEducation, saveJob, type EntryTable } fr
 type Save = (employee: string, id: string, isNew: boolean, form: FormData) => Promise<ActionOutcome>
 
 /** Opens a form for a new entry, or for the one with the id `saved`, which can also be removed. */
-function Entry({ employee, table, saved, name, add, save, prepare, onSaved, children }: {
+function Entry({ employee, table, saved, name, cells, columns, add, save, prepare, onSaved, children }: {
   employee: string; table: EntryTable; saved?: string; name: string
+  /** The cells of a saved entry. It is then a row of a table with this many columns, and its form opens in a row below. */
+  cells?: React.ReactNode; columns?: number
   /** The words on the button for a new entry. */
   add: string
   save: Save
@@ -29,14 +31,12 @@ function Entry({ employee, table, saved, name, add, save, prepare, onSaved, chil
   const [open, setOpen] = useState(false)
   const [fresh, setFresh] = useState(randomId)
   const id = saved ?? fresh, link = 'underline underline-offset-4'
-  return (
-    <div>
-      <div className="flex gap-5">
-        {saved
-          ? <><button type="button" aria-expanded={open} aria-label={`Change ${name}`} className={`text-primary ${link}`} onClick={() => setOpen(!open)}>Change</button>
-            <button type="button" disabled={pending} aria-label={`Remove ${name}`} className={`text-destructive ${link}`} onClick={() => { if (window.confirm(`Remove ${name}? This cannot be undone.`)) run(() => removeEntry(employee, table, id)) }}>Remove</button></>
-          : <Button type="button" variant="outline" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close' : add}</Button>}
-      </div>
+  const buttons = saved
+    ? <><button type="button" aria-expanded={open} aria-label={`Change ${name}`} className={`text-primary ${link}`} onClick={() => setOpen(!open)}>Change</button>
+      <button type="button" disabled={pending} aria-label={`Remove ${name}`} className={`text-destructive ${link}`} onClick={() => { if (window.confirm(`Remove ${name}? This cannot be undone.`)) run(() => removeEntry(employee, table, id)) }}>Remove</button></>
+    : <Button type="button" variant="outline" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close' : add}</Button>
+  const below = (
+    <>
       {open && (
         <form key={id} className="mt-4 space-y-5 rounded-lg border bg-card p-5" onSubmit={(event) => {
           event.preventDefault()
@@ -55,7 +55,14 @@ function Entry({ employee, table, saved, name, add, save, prepare, onSaved, chil
         </form>
       )}
       {message && (open || saved || message.failed) && <div className="mt-3"><Message message={message} /></div>}
-    </div>
+    </>
+  )
+  if (!cells) return <div>{buttons}{below}</div>
+  return (
+    <>
+      <tr className="max-md:block max-md:px-5 max-md:py-3">{cells}<td className="align-top max-md:mt-1 max-md:block md:px-4 md:py-3"><div className="flex gap-4 md:justify-end">{buttons}</div></td></tr>
+      {(open || message) && <tr className="border-t-0! max-md:block max-md:px-5"><td colSpan={columns} className="pb-4 max-md:block md:px-4">{below}</td></tr>}
+    </>
   )
 }
 
@@ -82,13 +89,15 @@ function EducationFields({ id, saved }: { id: string; saved?: Education }) {
   )
 }
 
-export function EducationEntry({ employee, saved }: { employee: string; saved?: Education }) {
-  return <Entry employee={employee} table="staff_education" saved={saved?.id} name={saved?.name ?? ''} add="Add a qualification" save={saveEducation}>{(id) => <EducationFields id={id} saved={saved} />}</Entry>
+interface Row { cells?: React.ReactNode; columns?: number }
+
+export function EducationEntry({ employee, saved, ...row }: { employee: string; saved?: Education } & Row) {
+  return <Entry {...row} employee={employee} table="staff_education" saved={saved?.id} name={saved?.name ?? ''} add="Add a qualification" save={saveEducation}>{(id) => <EducationFields id={id} saved={saved} />}</Entry>
 }
 
-export function JobEntry({ employee, teacher, now, saved }: { employee: string; teacher: boolean; now: string; saved?: Job }) {
+export function JobEntry({ employee, teacher, now, saved, ...row }: { employee: string; teacher: boolean; now: string; saved?: Job } & Row) {
   return (
-    <Entry employee={employee} table="staff_jobs" saved={saved?.id} name={saved ? `${saved.job_title}, ${saved.employer}` : ''} add="Add an earlier job" save={saveJob}>
+    <Entry {...row} employee={employee} table="staff_jobs" saved={saved?.id} name={saved ? `${saved.job_title}, ${saved.employer}` : ''} add="Add an earlier job" save={saveJob}>
       {(id) => (
         <>
           <div className={pair}>
@@ -127,10 +136,10 @@ function DocumentFields({ id, employee, kind: staff, saved, pending, list }: { i
 }
 
 /** Needs a key made of the saved files, because it keeps its own list of them. */
-export function DocumentEntry({ employee, kind, saved }: { employee: string; kind: StaffKind; saved?: StaffDocument }) {
+export function DocumentEntry({ employee, kind, saved, ...row }: { employee: string; kind: StaffKind; saved?: StaffDocument } & Row) {
   const list = useFiles(saved?.file_paths)
   return (
-    <Entry employee={employee} table="staff_documents" saved={saved?.id} name={saved ? (saved.title ?? DOCUMENT_LABEL[saved.kind]) : ''} add="Add a document" save={saveDocument} prepare={list.addTo} onSaved={() => list.setFiles([])}>
+    <Entry {...row} employee={employee} table="staff_documents" saved={saved?.id} name={saved ? (saved.title ?? DOCUMENT_LABEL[saved.kind]) : ''} add="Add a document" save={saveDocument} prepare={list.addTo} onSaved={() => list.setFiles([])}>
       {(id, pending) => <DocumentFields id={id} employee={employee} kind={kind} saved={saved} pending={pending} list={list} />}
     </Entry>
   )

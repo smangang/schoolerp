@@ -19,7 +19,7 @@ const TABS = [['', 'Details'], ['/salary', 'Salary and payslips']] as const
 /** The name and the two halves of a staff record. */
 export function RecordFrame({ person, own, tab, photo, children }: { person: Employee; own: boolean; tab: (typeof TABS)[number][0]; photo?: string; children: React.ReactNode }) {
   return (
-    <main className="mx-auto max-w-3xl px-4 pt-8 pb-16 sm:px-6">
+    <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6">
       <Link href="/staff" className="text-primary underline underline-offset-4">Staff records</Link>
       <div className="mt-3 flex items-start justify-between gap-5">
         <div className="min-w-0">

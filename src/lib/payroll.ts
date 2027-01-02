@@ -56,6 +56,8 @@ export function checkEmployee(form: FormData, now = today()): { value: EmployeeI
   if (!job_title || job_title.length > 80) return { error: 'Write the job, up to 80 letters.' }
   if (!contract) return { error: 'Choose how the person is employed.' }
   if (!isDate(joined_on) || joined_on < '1950-01-01') return { error: 'Check the day of joining.' }
+  // 2222 for 2022 would leave them out of every payroll.
+  if (Number(joined_on.slice(0, 4)) > Number(today().slice(0, 4)) + 1) return { error: `Check the year of joining. ${joined_on.slice(0, 4)} is too far ahead.` }
   if (left_on && (!isDate(left_on) || left_on < joined_on)) return { error: 'The last day is before the day of joining.' }
   if (birth_date && (!isDate(birth_date) || birth_date >= now || birth_date < '1920-01-01')) return { error: 'Check the date of birth.' }
   if (phone && !/^[0-9+() -]{6,20}$/.test(phone)) return { error: 'Check the phone number, or leave it empty.' }
