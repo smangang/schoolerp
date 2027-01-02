@@ -21,7 +21,7 @@ test('a page is marked under the closest link only', () => {
   assert.equal(at('/fees/student/1'), '/fees')
   assert.equal(at('/fees/expenses/new'), '/fees/expenses')
   assert.equal(at('/timetable/cover'), '/timetable/cover')
-  assert.equal(at('/timetable/periods'), '/timetable')
+  assert.equal(at('/timetable/section/1'), '/timetable')
   assert.equal(at('/admin/website/details'), '/admin/website/details')
   assert.equal(at('/admin/studentsx'), null)
 })

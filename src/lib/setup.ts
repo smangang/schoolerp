@@ -57,7 +57,7 @@ export function setupSteps(facts: SetupFacts): Step[] {
       { left: sections && facts.teachers ? `No class teacher yet: ${nameSome(facts.no_class_teacher)}` : null }),
     step('students', 'Students', 'Add them one at a time, or bring in the whole list from Excel.', facts.no_section ? '/admin/students?place=%7Cnone' : '/admin/students/import', facts.students > 0 && !facts.no_section,
       { left: facts.no_section ? `${facts.no_section === 1 ? '1 student has' : `${facts.no_section} students have`} no section` : null }),
-    step('periods', 'Period times', 'The timetable needs the times of the school day.', '/timetable/periods', facts.periods > 0, { skippable: true }),
+    step('periods', 'School timings', 'The summer and winter hours and the times of the periods. The timetable needs them.', '/admin/settings/timings', facts.periods > 0, { skippable: true }),
     step('timetable', 'Timetable', 'Shows everyone their lessons, and finds substitutes when a teacher is away.', '/timetable', sections > 0 && !facts.no_lessons.length,
       { skippable: true, left: sections && facts.periods ? `No lessons yet: ${nameSome(facts.no_lessons)}` : null }),
     step('fees', 'Fee amounts', 'Bills are made from what each class pays.', '/fees/structure', facts.year && sections > 0 && !facts.no_fees.length,

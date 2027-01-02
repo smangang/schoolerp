@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { ModeSwitch } from '@/components/mode-switch'
 import { getSession } from '@/lib/session'
 import { getSiteInfo } from '@/lib/site'
+import { getTimings } from '@/lib/timing-data'
+import { publicHours } from '@/lib/timings'
 
 export async function generateMetadata(): Promise<Metadata> {
   const { school_name } = await getSiteInfo()
@@ -17,7 +19,7 @@ const LINKS = [
 ]
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [site, session] = await Promise.all([getSiteInfo(), getSession()])
+  const [site, session, timings] = await Promise.all([getSiteInfo(), getSession(), getTimings()])
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b bg-card">
@@ -43,6 +45,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             {site.contact_phone && <p><a href={`tel:${site.contact_phone.replace(/[^\d+]/g, '')}`} className="underline underline-offset-4">{site.contact_phone}</a></p>}
             {site.contact_email && <p><a href={`mailto:${site.contact_email}`} className="break-all underline underline-offset-4">{site.contact_email}</a></p>}
           </address>
+          {timings.length > 0 && <div className="mt-4"><p className="font-semibold">School timings</p>{publicHours(timings).map((line) => <p key={line}>{line}</p>)}</div>}
         </div>
       </footer>
     </div>

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { PrintButton } from '@/components/print-button'
+import { TimingNote } from '@/components/timing-note'
 import { isUuid } from '@/lib/admission-form'
 import { createClient } from '@/lib/supabase/server'
 import { getPeriods, getWeek } from '../../data'
@@ -27,6 +28,7 @@ export default async function TeacherTimetablePage({ params }: { params: Promise
         <h1 className="text-3xl font-bold break-words print:text-xl">Timetable of {person.full_name}</h1>
         <div className="print:hidden"><PrintButton /></div>
       </div>
+      <TimingNote />
       <WeekView periods={periods} lessons={lessons} show="section" />
       {sections.length > 0 && (
         <p className="mt-5 flex flex-wrap gap-x-5 print:hidden">Open a class: {sections.map(([section, name]) => <Link key={section} href={`/timetable/section/${section}`} className="text-primary underline underline-offset-4">{name}</Link>)}</p>
