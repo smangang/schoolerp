@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { PrintButton } from '@/components/print-button'
+import { TimingNote } from '@/components/timing-note'
 import { buttonVariants } from '@/components/ui/button'
 import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
@@ -47,6 +48,7 @@ export default async function SectionTimetablePage({ params, searchParams }: {
           </div>
         )}
       </div>
+      <TimingNote />
       {editing ? <Editing id={id} classId={section.class_id} periods={periods} lessons={lessons} />
         : lessons.length ? <WeekView periods={periods} lessons={lessons} show="teacher" />
           : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">This class has no timetable yet.</p>}

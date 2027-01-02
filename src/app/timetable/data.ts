@@ -1,12 +1,14 @@
 import 'server-only'
 import { cache } from 'react'
+import { today } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/server'
 import type { NamedLesson, Period } from '@/lib/timetable'
 
-export const getPeriods = cache(async (): Promise<Period[]> => {
-  const { data, error } = await (await createClient()).from('periods').select('period_no, start_time, end_time').order('period_no')
+/** The periods with their times on a day, which follow the school timings of that season. */
+export const getPeriods = cache(async (day = today()): Promise<Period[]> => {
+  const { data, error } = await (await createClient()).rpc('periods_on', { day })
   if (error) throw new Error(`Reading the periods failed: ${error.message}`)
-  return data
+  return data as Period[]
 })
 
 export interface MyCover { day: string; period: number; start_time: string; end_time: string; section_id: string; section: string; subject: string; room: string | null; absent: string }

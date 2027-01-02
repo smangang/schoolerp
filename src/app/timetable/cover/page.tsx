@@ -19,7 +19,7 @@ export default async function CoverPage({ searchParams }: { searchParams: Promis
   if ((await getSession())?.role !== 'super_admin') redirect('/timetable')
   const { date } = await searchParams
   const now = today(), day = typeof date === 'string' && isDate(date) ? date : now, past = day < now
-  const [periods, { data, error }, holidays] = await Promise.all([getPeriods(), (await createClient()).rpc('cover_day', { day }), getHolidays()])
+  const [periods, { data, error }, holidays] = await Promise.all([getPeriods(day), (await createClient()).rpc('cover_day', { day }), getHolidays()])
   const holiday = holidayOn(holidays, day)
   if (error) throw new Error(`Reading the substitutes failed: ${error.message}`)
   const { lessons, teachers } = data as { lessons: CoverLesson[]; teachers: CoverTeacher[] }

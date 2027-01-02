@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { isUuid } from '@/lib/admission-form'
 import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
-import { checkPeriods, type PeriodTime, type Week } from '@/lib/timetable'
+import type { Week } from '@/lib/timetable'
 import type { ActionOutcome } from '@/lib/use-action'
 
 const REFUSED = { error: 'The change was not saved. Sign in again and retry.' }
@@ -11,21 +11,6 @@ const REFUSED = { error: 'The change was not saved. Sign in again and retry.' }
 async function adminClient() {
   const session = await getSession()
   return session?.role === 'super_admin' && !session.mustChangePassword ? createClient() : null
-}
-
-export async function savePeriods(periods: PeriodTime[]): Promise<ActionOutcome> {
-  const supabase = await adminClient()
-  if (!supabase || !Array.isArray(periods) || !periods.every((row) => typeof row?.start === 'string' && typeof row.end === 'string')) return REFUSED
-  const problem = checkPeriods(periods)
-  if (problem) return { error: problem }
-  const { error } = await supabase.rpc('save_periods', { list: periods.map(({ start, end }) => ({ start, end })) })
-  if (error) {
-    if (error.code === '23503') return { error: 'A period you removed still has lessons. Clear it in the timetables first.' }
-    console.error('Saving the periods failed:', error.message)
-    return REFUSED
-  }
-  revalidatePath('/timetable', 'layout')
-  return { done: 'Period times saved' }
 }
 
 const REASONS: Record<string, string> = {

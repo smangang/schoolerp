@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { getPeriods } from '@/app/timetable/data'
 import { WeekView } from '@/app/timetable/week-view'
 import { PrintButton } from '@/components/print-button'
+import { TimingNote } from '@/components/timing-note'
 import { today } from '@/lib/dates'
 import { createClient } from '@/lib/supabase/server'
 import { DAYS, weekday, type NamedLesson } from '@/lib/timetable'
@@ -23,6 +24,7 @@ export default async function ChildTimetable({ params }: { params: Promise<{ id:
         <h1 className="text-3xl font-bold">Timetable, {className(child)}</h1>
         {lessons.length > 0 && <div className="hidden md:block"><PrintButton /></div>}
       </div>
+      <TimingNote />
       {changes.length > 0 && (
         <section aria-labelledby="changes" className="mb-6 max-w-3xl border-l-4 border-primary bg-card px-5 py-4 print:hidden">
           <h2 id="changes" className="font-semibold">Other teachers this week</h2>

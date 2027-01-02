@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { PrintButton } from '@/components/print-button'
+import { TimingNote } from '@/components/timing-note'
 import { buttonVariants } from '@/components/ui/button'
 import { formatDate, today } from '@/lib/dates'
 import { getSession } from '@/lib/session'
@@ -41,8 +42,8 @@ export default async function TimetablePage() {
       <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6">
         <h1 className="mb-6 text-3xl font-bold">Timetable</h1>
         <div className="space-y-4 rounded-lg border border-dashed border-input p-6">
-          <p>{admin ? 'Set the times of the periods first. They are the same for every class.' : 'The timetable is not ready yet. The super admin sets it up.'}</p>
-          {admin && <Link href="/timetable/periods" className={buttonVariants()}>Set period times</Link>}
+          <p>{admin ? 'Set the school timings first. They are the same for every class.' : 'The timetable is not ready yet. The super admin sets it up.'}</p>
+          {admin && <Link href="/admin/settings/timings" className={buttonVariants()}>Set school timings</Link>}
         </div>
       </main>
     )
@@ -55,11 +56,12 @@ export default async function TimetablePage() {
         <h1 className="text-3xl font-bold print:text-xl">{teacher ? `Timetable of ${session!.name}` : 'Timetable'}</h1>
         <div className="flex gap-3 print:hidden">
           {admin && <Link href="/timetable/cover" className={buttonVariants({ variant: 'outline' })}>Substitutes</Link>}
-          {admin && <Link href="/timetable/periods" className={buttonVariants({ variant: 'outline' })}>Period times</Link>}
+          {admin && <Link href="/admin/settings/timings" className={buttonVariants({ variant: 'outline' })}>School timings</Link>}
           {teacher && own.length > 0 && <PrintButton />}
         </div>
       </div>
 
+      <TimingNote />
       {covers.length > 0 && (
         <section aria-labelledby="covers" className="mb-8 max-w-3xl print:hidden">
           <h2 id="covers" className="mb-3 text-xl font-bold">Lessons you take for others</h2>

@@ -4,6 +4,8 @@ import { buttonVariants } from '@/components/ui/button'
 import { formatDate, today } from '@/lib/dates'
 import { fileLabels } from '@/lib/homework'
 import { CONTRACT_LABEL, TEACHER_LEVEL_LABEL } from '@/lib/payroll'
+import { getTimings } from '@/lib/timing-data'
+import { schoolHours } from '@/lib/timings'
 import { cn } from '@/lib/utils'
 import { DOCUMENT_LABEL, EDUCATION_LABEL, experience, monthsWorked, spell, validity } from '@/lib/staff-details'
 import { getBackground } from '../data'
@@ -57,12 +59,12 @@ const DOCUMENT_HEADS = ['Document', 'About it', 'Number', 'Valid until', 'Files'
 
 export default async function RecordPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const [{ person, own }, { education, jobs, documents }] = await Promise.all([openRecord(id), getBackground(id)])
+  const [{ person, own }, { education, jobs, documents }, timings] = await Promise.all([openRecord(id), getBackground(id), getTimings()])
   const now = today(), teaching = person.kind === 'Teaching', worked = experience(person, jobs, now)
   const file = (path: string) => `/staff/${id}/files/${path.split('/').pop()}`
   const photo = documents.filter(({ kind }) => kind === 'Photo').flatMap(({ file_paths }) => file_paths).find((path) => !path.endsWith('.pdf'))
   const job: Facts = [
-    ['Job', person.job_title], ['Department', person.department], ['Employed as', CONTRACT_LABEL[person.contract]], ['Hours of work', person.work_hours],
+    ['Job', person.job_title], ['Department', person.department], ['Employed as', CONTRACT_LABEL[person.contract]], ['Hours of work', person.work_hours ?? schoolHours(timings, now)],
     ['Joined on', formatDate(person.joined_on)], ['Last day of work', person.left_on && formatDate(person.left_on)],
     ['Highest qualification', person.qualification], ...(teaching ? [['Teaches as', person.teacher_level && TEACHER_LEVEL_LABEL[person.teacher_level]], ['Subjects', person.teaches]] as Facts : []),
     [teaching ? 'Teaching experience' : 'Experience', `${spell(worked.total)}${worked.total > worked.here ? `, ${spell(worked.here)} of it here` : ''}`],

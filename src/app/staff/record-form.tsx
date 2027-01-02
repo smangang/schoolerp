@@ -52,7 +52,7 @@ export function RecordForm({ accounts, now, saved, chosen }: { accounts: Account
           <Input id="department" name="department" list="departments" defaultValue={text('department')} maxLength={80} autoComplete="off" />
           <datalist id="departments">{DEPARTMENTS.map((one) => <option key={one} value={one} />)}</datalist>
         </Field>
-        <Field id="work_hours" label="Hours of work" optional><Input id="work_hours" name="work_hours" defaultValue={text('work_hours')} placeholder="8 am to 3 pm" maxLength={80} autoComplete="off" /></Field>
+        <Field id="work_hours" label="Hours of work" optional hint="Leave it empty for someone who keeps the school timings."><Input id="work_hours" name="work_hours" defaultValue={text('work_hours')} placeholder="6 am to 2 pm" aria-describedby="work_hours-hint" maxLength={80} autoComplete="off" /></Field>
         <Field id="qualification" label="Highest qualification" optional><Input id="qualification" name="qualification" defaultValue={text('qualification')} maxLength={200} /></Field>
         {kind === 'Teaching' && (
           <>

@@ -203,7 +203,11 @@ Everyone lands on their own dashboard after signing in. Figures lead to the scre
 
 ## Timetable
 
-- The super admin first sets the **Period times**, which are the same for every class. A gap between two periods is a break.
+- The super admin first sets the **School timings**, under the School menu. They are the same for every class. A gap between two periods is a break.
+- There are two sets to begin with, Summer from 1 March and Winter from 1 November. Names, dates, school hours and periods can all be changed,
+  and there can be up to 4 sets. The portal changes over by itself on each date, every year.
+- Every set has the same number of periods, so the lessons are entered once. **Work out the periods for me** fills in the times from the first period.
+- The timings in use appear on the timetables, on the record of staff whose **Hours of work** are left empty, and at the foot of the website.
 - To make a class's timetable, choose a subject and tap its periods. Periods where the teacher or room is already busy with
   another class are striped and cannot be chosen, and the database refuses a clash as well.
 - **Copy to the other days** repeats one day through the week, leaving out what would clash.

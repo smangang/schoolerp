@@ -61,6 +61,7 @@ const MENUS: Partial<Record<AppRole, MenuItem[]>> = {
       label: 'School',
       links: [
         { href: '/admin/classes', label: 'Classes' },
+        { href: '/admin/settings/timings', label: 'School timings' },
         { href: '/holidays', label: 'Holidays' },
         LISTS,
         { href: '/admin/website/details', label: 'School details' },

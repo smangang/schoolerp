@@ -161,8 +161,13 @@ select pg_temp.check_count('moved class follows the one chosen', $$select 1 from
 select pg_temp.check_count('no two classes share a place', 'select sort_order from classes group by 1 having count(*) > 1', 0);
 select set_current_year('10000000-0000-0000-0000-000000000001');
 select pg_temp.check_count('one current school year', $$select 1 from academic_years where is_current$$, 1);
-select save_periods('[{"start":"09:00","end":"09:40"},{"start":"09:40","end":"10:20"}]');
-select pg_temp.check_refused('admin saves overlapping periods', $$select save_periods('[{"start":"09:00","end":"09:40"},{"start":"09:30","end":"10:20"}]')$$);
+select pg_temp.check_refused('admin writes the periods past the timings', $$insert into periods values (3, '12:00', '12:30')$$);
+select save_timings('[{"name":"Summer","from_month":3,"from_day":1,"day_start":"08:00","day_end":"11:00","periods":[{"start":"09:00","end":"09:40"},{"start":"09:40","end":"10:20"}]},{"name":"Winter","from_month":11,"from_day":1,"day_start":"10:00","day_end":"12:00","periods":[{"start":"10:00","end":"10:30"},{"start":"10:40","end":"11:10"}]}]');
+select pg_temp.check_count('winter runs over the new year', $$select 1 from (values (date '2027-02-28'), (date '2027-11-01'), (date '2028-01-01'), (date '2028-02-29')) d(day) where (select start_time from periods_on(d.day) where period_no = 2) = '10:40'$$, 4);
+select pg_temp.check_count('summer runs between its dates', $$select 1 from (values (date '2027-03-01'), (date '2027-10-31')) d(day) where (select start_time from periods_on(d.day) where period_no = 2) = '09:40'$$, 2);
+select pg_temp.check_refused('admin saves overlapping periods', $$select save_timings('[{"name":"All year","from_month":1,"from_day":1,"day_start":"08:00","day_end":"11:00","periods":[{"start":"09:00","end":"09:40"},{"start":"09:30","end":"10:20"}]}]')$$);
+select pg_temp.check_refused('admin saves sets with unlike periods', $$select save_timings('[{"name":"A","from_month":1,"from_day":1,"day_start":"08:00","day_end":"11:00","periods":[{"start":"09:00","end":"09:40"}]},{"name":"B","from_month":2,"from_day":1,"day_start":"08:00","day_end":"11:00","periods":[{"start":"09:00","end":"09:40"},{"start":"09:40","end":"10:20"}]}]')$$);
+select pg_temp.check_refused('admin saves no timings', $$select save_timings('[]')$$);
 insert into subjects (id, name, code, class_id) values ('40000000-0000-0000-0000-000000000002', 'Maths', 'M', '20000000-0000-0000-0000-000000000002');
 select save_timetable('30000000-0000-0000-0000-000000000001', '[{"day":1,"period":1,"subject":"40000000-0000-0000-0000-000000000001","teacher":"00000000-0000-0000-0000-000000000003","room":"Lab 1"}]');
 select save_timetable('30000000-0000-0000-0000-000000000001', '[{"day":1,"period":1,"subject":"40000000-0000-0000-0000-000000000001","teacher":"00000000-0000-0000-0000-000000000003","room":"Lab 1"}]');
@@ -172,7 +177,8 @@ select pg_temp.check_clash('room used twice', $$select save_timetable('30000000-
 select save_timetable('30000000-0000-0000-0000-000000000002', '[{"day":1,"period":1,"subject":"40000000-0000-0000-0000-000000000002","teacher":"00000000-0000-0000-0000-000000000004","room":null}]');
 select pg_temp.check_clash('a clerk as teacher', $$select save_timetable('30000000-0000-0000-0000-000000000002', '[{"day":1,"period":1,"subject":"40000000-0000-0000-0000-000000000002","teacher":"00000000-0000-0000-0000-000000000002","room":null}]')$$);
 select pg_temp.check_clash('a subject of another class', $$select save_timetable('30000000-0000-0000-0000-000000000002', '[{"day":1,"period":1,"subject":"40000000-0000-0000-0000-000000000001","teacher":"00000000-0000-0000-0000-000000000004","room":null}]')$$);
-select pg_temp.check_clash('removing a period with lessons', $$select save_periods('[]')$$);
+select pg_temp.check_clash('removing a period with lessons', $$select save_timetable('30000000-0000-0000-0000-000000000002', '[{"day":1,"period":2,"subject":"40000000-0000-0000-0000-000000000002","teacher":"00000000-0000-0000-0000-000000000004","room":null}]');
+  select save_timings('[{"name":"All year","from_month":1,"from_day":1,"day_start":"08:00","day_end":"11:00","periods":[{"start":"09:00","end":"09:40"}]}]')$$);
 select pg_temp.check_count('a refused save changes nothing', $$select 1 from timetables where section_id = '30000000-0000-0000-0000-000000000002' and teacher_id = '00000000-0000-0000-0000-000000000004'$$, 1);
 select pg_temp.check_count('admin lists staff, not families', $$select * from staff_accounts() where email like '%@test.local'$$, 5);
 select pg_temp.check_refused('admin probes emails through the API', $$select email_in_use('a@b.c', '00000000-0000-0000-0000-000000000003')$$);
@@ -257,7 +263,8 @@ select pg_temp.check_count('import finds numbers already used', $$select 1 where
 select pg_temp.check_refused('clerk adds a class', $$select save_class(null, 'x', null)$$);
 select pg_temp.check_refused('clerk asks for a backup', 'select request_backup()');
 select pg_temp.check_refused('clerk changes the timetable', $$select save_timetable('30000000-0000-0000-0000-000000000001', '[]')$$);
-select pg_temp.check_refused('clerk changes the periods', $$select save_periods('[]')$$);
+select pg_temp.check_refused('clerk changes the timings', $$select save_timings('[{"name":"All year","from_month":1,"from_day":1,"day_start":"08:00","day_end":"11:00","periods":[{"start":"09:00","end":"09:40"}]}]')$$);
+select pg_temp.check_refused('clerk writes the timings directly', $$update school_timings set name = 'x'$$);
 select pg_temp.check_count('clerk reads a timetable', $$select * from timetable_week('30000000-0000-0000-0000-000000000001', null) where teacher = 'Teacher One'$$, 1);
 select pg_temp.check_count('clerk cannot see backups', 'select * from backup_runs', 0);
 select pg_temp.check_refused('clerk changes the school year', $$select set_current_year('10000000-0000-0000-0000-000000000001')$$);
@@ -648,6 +655,7 @@ select pg_temp.check_allowed('admin deletes a meeting', $$delete from meetings$$
 \echo Substitutes
 reset role;
 delete from timetables; delete from staff_leave; delete from subjects where teacher_id = '00000000-0000-0000-0000-000000000004';
+delete from school_timings;
 insert into periods values (1, '00:00', '00:01'), (2, '00:01', '23:59:59') on conflict (period_no) do update set start_time = excluded.start_time, end_time = excluded.end_time;
 insert into timetables (class_id, section_id, day_of_week, period_no, subject_id, teacher_id) select '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', extract(isodow from app.school_today() + n), p, '40000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003' from generate_series(0, 1) n, generate_series(1, 2) p;
 select pg_temp.act_as('00000000-0000-0000-0000-000000000004');

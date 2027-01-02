@@ -73,6 +73,7 @@ const ALSO: Record<string, string> = {
   '/reports': 'pdf excel board download',
   '/attendance': 'absent present register',
   '/timetable': 'periods',
+  '/admin/settings/timings': 'summer winter hours periods break bell',
   '/exams': 'marks results report cards',
   '/payroll': 'salary salaries payslips wages',
   '/staff': 'teachers employees',
