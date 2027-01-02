@@ -56,7 +56,7 @@ export function SchoolHead({ school, logo }: { school: SiteInfo; logo: PdfImage 
       {logo && <Image src={logo} style={{ width: 44, height: 44, objectFit: 'contain' }} />}
       <View style={{ flexShrink: 1 }}>
         <Text style={s.school}>{school.school_name}</Text>
-        {school.contact_address && <Text>{school.contact_address.replace(/\s*\n\s*/g, ', ')}</Text>}
+        {school.contact_address && <Text>{school.contact_address.replace(/,?\s*\n\s*/g, ', ')}</Text>}
         {school.contact_phone && <Text>{school.contact_phone}</Text>}
       </View>
     </View>
