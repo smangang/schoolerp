@@ -248,7 +248,8 @@ services:
     build: .
     image: school-erp-web
     ports:
-      - "3000:3000"
+      # IPv4 only. With IPv6 too, Windows passes http://localhost:3000 through a relay of WSL that can accept a connection and never answer.
+      - "0.0.0.0:3000:3000"
     depends_on:
       migrate: { condition: service_completed_successfully }
       supabase-kong: { condition: service_healthy }

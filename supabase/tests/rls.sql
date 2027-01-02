@@ -1114,6 +1114,36 @@ select pg_temp.act_as(null, 'anon');
 select pg_temp.check_refused('visitor reads ranks', 'select * from student_ranks(gen_random_uuid())');
 select pg_temp.check_refused('visitor reads designs', 'select * from certificate_designs');
 
+-- Signatures on certificates
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+select pg_temp.check_allowed('admin adds a signature', $$insert into signatures (title, name, path) values ('principal', 'Dr Rao', '70000000-0000-0000-0000-000000000001/11111111-1111-1111-1111-111111111111.png')$$);
+insert into storage.objects (bucket_id, name) values ('signatures', '70000000-0000-0000-0000-000000000001/11111111-1111-1111-1111-111111111111.png'), ('signatures', '70000000-0000-0000-0000-000000000001/22222222-2222-2222-2222-222222222222.png');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
+select pg_temp.check_count('clerk reads signatures', 'select * from signatures', 1);
+select pg_temp.check_refused('clerk adds a signature', $$insert into signatures (title, path) values ('clerk', '70000000-0000-0000-0000-000000000001/22222222-2222-2222-2222-222222222222.png')$$);
+update signatures set name = 'Someone else' where true;
+delete from signatures where true;
+select pg_temp.check_count('clerk cannot change or remove a signature', $$select 1 from signatures where name = 'Dr Rao'$$, 1);
+select pg_temp.check_refused('clerk stores a picture', $$insert into storage.objects (bucket_id, name) values ('signatures', 'x/y.png')$$);
+select issue_certificates('b0000000-0000-0000-0000-0000000000c1', 'Event', (select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'student', s.id, 'printed', '{"name":"Child"}'::jsonb)) from students s));
+select pg_temp.check_count('not signed while switched off', $$select 1 from certificates where batch = 'b0000000-0000-0000-0000-0000000000c1' and signatures is not null$$, 0);
+select pg_temp.check_allowed('clerk switches signatures on', $$insert into signed_kinds (type) values ('Event')$$);
+select issue_certificates('b0000000-0000-0000-0000-0000000000c2', 'Event', (select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'student', s.id, 'printed', '{"name":"Child"}'::jsonb)) from students s));
+select pg_temp.check_count('signed while switched on', $$select 1 where exists (select 1 from certificates where batch = 'b0000000-0000-0000-0000-0000000000c2') and not exists (select 1 from certificates where batch = 'b0000000-0000-0000-0000-0000000000c2' and signatures -> 'principal' ->> 'name' is distinct from 'Dr Rao')$$, 1);
+select pg_temp.check_refused('clerk signs an old certificate', $$update certificates set signatures = '{"principal": {"path": "x"}}'$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000003');
+select pg_temp.check_count('teacher sees no signatures', $$select 1 from signatures union all select 1 from signed_kinds union all select 1 from storage.objects where bucket_id = 'signatures'$$, 0);
+select pg_temp.check_refused('teacher switches signatures on', $$insert into signed_kinds (type) values ('TC')$$);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
+select pg_temp.check_count('parent sees no signatures', $$select 1 from signatures union all select 1 from signed_kinds union all select 1 from storage.objects where bucket_id = 'signatures'$$, 0);
+select pg_temp.act_as(null, 'anon');
+select pg_temp.check_refused('visitor reads signatures', 'select * from signatures');
+select pg_temp.check_count('visitor sees no pictures of signatures', $$select 1 from storage.objects where bucket_id = 'signatures'$$, 0);
+select pg_temp.act_as('00000000-0000-0000-0000-000000000001');
+delete from storage.objects where bucket_id = 'signatures';
+select pg_temp.check_count('a used picture stays, an unused one goes', $$select 1 from storage.objects where bucket_id = 'signatures' and name like '%/11111111-%'$$, 1);
+select pg_temp.check_count('only that one', $$select 1 from storage.objects where bucket_id = 'signatures'$$, 1);
+
 -- Dashboards and reports
 select pg_temp.act_as('00000000-0000-0000-0000-000000000002');
 select pg_temp.check_count('clerk gets the money report', $$select 1 where money_report(app.school_today() - 400, app.school_today()) is not null and dues_report() is not null and students_report(app.school_today() - 400, app.school_today()) is not null$$, 1);

@@ -13,7 +13,7 @@ import { createClient } from '@/lib/supabase/server'
 export const metadata: Metadata = { title: 'Certificates' }
 const PAGE_SIZE = 50
 
-interface Row { id: string; type: CertificateType; serial_no: string; issued_date: string; cancelled_at: string | null; name: string; class_name: string; event: string | null; award: string | null }
+interface Row { id: string; type: CertificateType; serial_no: string; issued_date: string; cancelled_at: string | null; name: string; class_name: string; event: string | null; award: string | null; signatures: unknown }
 
 /** Every certificate given, newest first. */
 export default async function CertificatesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -24,7 +24,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   const batch = isUuid(one('batch')) ? one('batch') : ''
   const page = Math.min(Math.max(1, Math.trunc(Number(one('page'))) || 1), 10_000)
   let query = (await createClient()).from('certificates')
-    .select('id, type, serial_no, issued_date, cancelled_at, name:details->>name, class_name:details->>class_name, event:details->fields->>event, award:details->fields->>award', { count: 'exact' })
+    .select('id, type, serial_no, issued_date, cancelled_at, name:details->>name, class_name:details->>class_name, event:details->fields->>event, award:details->fields->>award, signatures', { count: 'exact' })
     .order('created_at', { ascending: false }).order('id').range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
   if (batch) query = query.eq('batch', batch)
   if (type) query = query.eq('type', type)
@@ -43,11 +43,15 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
       <div className="mb-6 flex flex-wrap gap-3">
         <Link href="/admin/students/certificates/event" className={buttonVariants({ variant: 'outline' })}>Certificates for an event</Link>
         <Link href="/admin/students/merit" className={buttonVariants({ variant: 'outline' })}>Merit students</Link>
+        <Link href="/admin/students/certificates/signatures" className={buttonVariants({ variant: 'outline' })}>Signatures</Link>
       </div>
       {batch && rows.length > 0 && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-l-4 border-open bg-card px-4 py-3">
           <p>{count === 1 ? '1 certificate was' : `${count} certificates were`} made together. <Link href="/admin/students/certificates" className="text-primary underline underline-offset-4">Show all certificates</Link></p>
-          <a href={`/admin/students/certificates/pdf?batch=${batch}`} target="_blank" className={buttonVariants()}>Print {count === 1 ? 'it' : `all ${count}`}</a>
+          <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            {rows[0].signatures != null && <a href={`/admin/students/certificates/pdf?batch=${batch}&signatures=off`} target="_blank" className="text-primary underline underline-offset-4">Print without signatures</a>}
+            <a href={`/admin/students/certificates/pdf?batch=${batch}`} target="_blank" className={buttonVariants()}>Print {count === 1 ? 'it' : `all ${count}`}</a>
+          </span>
         </div>
       )}
       <form role="search" className="mb-6 grid gap-3 sm:grid-cols-[1fr_16rem_auto]">

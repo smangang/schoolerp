@@ -1,3 +1,4 @@
+import { getSigning } from '@/app/admin/students/certificates/data'
 import { CertificatesPdf, readShared } from '@/app/admin/students/certificates/certificate-pdf'
 import { checkDesign, SAMPLE, SAMPLE_DATE } from '@/lib/certificate-design'
 import { CERTIFICATE_TYPES } from '@/lib/certificates'
@@ -20,6 +21,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ typ
     if (format === 'jpg' || format === 'png') picture = { data, format }
   }
   const shown = picture ? { ...design, background: 'sent' } : design
-  const shared = await readShared([design], picture ? ['sent', picture] : undefined)
-  return pdfResponse(<CertificatesPdf sheets={[{ type, serial_no: '2027/001', issued_date: SAMPLE_DATE, details: SAMPLE[type], design: shown, cancelled: false, photo: null }]} shared={shared} />, 'example')
+  const { signatures: all, kinds } = await getSigning(), signatures = kinds.includes(type) ? all : null
+  const shared = await readShared([design], [signatures], picture ? ['sent', picture] : undefined)
+  return pdfResponse(<CertificatesPdf sheets={[{ type, serial_no: '2027/001', issued_date: SAMPLE_DATE, details: SAMPLE[type], design: shown, cancelled: false, photo: null, signatures }]} shared={shared} />, 'example')
 }

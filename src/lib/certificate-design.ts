@@ -11,6 +11,42 @@ export const STYLES = {
 } as const
 export type Style = keyof typeof STYLES
 
+/** Typefaces for the student's name, in public/fonts. They differ much in how large their letters are, so each has a size of its own. */
+export const NAME_FONTS = {
+  vibes: { name: 'Great Vibes', file: 'great-vibes', size: 1.25 },
+  pinyon: { name: 'Pinyon Script', file: 'pinyon-script', size: 1.2 },
+  allura: { name: 'Allura', file: 'allura', size: 1.3 },
+  parisienne: { name: 'Parisienne', file: 'parisienne', size: 1.1 },
+  kaushan: { name: 'Kaushan Script', file: 'kaushan-script', size: 1 },
+  plain: { name: 'Like the other text', file: null, size: 1 },
+} as const
+export type NameFont = keyof typeof NAME_FONTS
+
+/** The typeface and size for a name. The cursive ones have only Western letters, so other names are printed like the rest of the text. */
+export function nameLook(font: NameFont, name: string): { family: string | null; size: number; weight: 400 | 700 } {
+  const { name: family, file, size } = NAME_FONTS[/^[\x20-\x7e\u00c0-\u00ff\u2019]*$/.test(name) ? font : 'plain']
+  return file ? { family, size, weight: 400 } : { family: null, size: 1, weight: 700 }
+}
+
+/** A name within a sentence or a line. Only a cursive one is larger, so a plain one stays as it was before there was a choice. */
+export function inlineName(font: NameFont, name: string, points: number): { family: string; points: number } | null {
+  const { family, size } = nameLook(font, name)
+  return family ? { family, points: points * size } : null
+}
+
+export const LOGO_PLACES = {
+  beside: 'Next to the school’s name',
+  above: 'Above the school’s name',
+  left: 'At the left edge',
+  right: 'At the right edge',
+  foot: 'At the foot, between the signatures',
+} as const
+export type LogoPlace = keyof typeof LOGO_PLACES
+/** In points. */
+export const LOGO_SIZE = { least: 30, usual: 48 }, WATERMARK_SIZE = { least: 140, usual: 260, most: 440 }
+/** Larger ones would push the text to a second sheet. */
+export const largestLogo = (type: CertificateType, landscape: boolean) => (type === 'TC' ? 72 : landscape ? 100 : 130)
+
 /** What the super admin sets for one kind of certificate. */
 export interface Design {
   style: Style
@@ -22,9 +58,14 @@ export interface Design {
   /** With {placeholders}. Unused for a transfer certificate, whose lines are fixed. */
   wording: string
   centred: boolean
+  /** How the student's name is written. */
+  nameFont: NameFont
   logo: boolean
+  logoPlace: LogoPlace
+  logoSize: number
   /** The logo, large and pale, behind the text. */
   watermark: boolean
+  watermarkSize: number
   photo: boolean
   /** Under the signatures, left to right. */
   signs: string[]
@@ -41,7 +82,7 @@ export const PLACEHOLDERS: Record<CertificateType, string[]> = (() => {
   }
 })()
 
-const base = { main: null, accent: null, logo: true, watermark: false, photo: false, background: null, landscape: false }
+const base = { main: null, accent: null, nameFont: 'vibes' as NameFont, logo: true, logoPlace: 'beside' as LogoPlace, logoSize: LOGO_SIZE.usual, watermark: false, watermarkSize: WATERMARK_SIZE.usual, photo: false, background: null, landscape: false }
 const SEAL_AND_HEAD = ['School seal', 'Principal']
 export const DEFAULT_DESIGNS: Record<CertificateType, Design> = {
   TC: { ...base, style: 'plain', title: 'Transfer certificate', wording: '', centred: false, signs: ['Prepared by', 'Checked by', 'Principal, with school seal'] },
@@ -80,14 +121,20 @@ export function checkDesign(type: CertificateType, value: unknown): { error: str
   if ([given.main, given.accent].some((color) => color !== null && !(typeof color === 'string' && HEX.test(color)))) return { error: 'Enter colours as codes such as #1d3c8f.' }
   if (!signs.length || signs.length > MAX_SIGNS || signs.some((one) => one.length > MAX_SIGN)) return { error: `Enter one to ${MAX_SIGNS} signatures of up to ${MAX_SIGN} characters.` }
   if (given.background !== null && !(typeof given.background === 'string' && BACKGROUND.test(given.background))) return { error: 'Choose the background picture again.' }
+  if (!Object.hasOwn(NAME_FONTS, String(given.nameFont))) return { error: 'Choose a typeface for the name.' }
+  if (!Object.hasOwn(LOGO_PLACES, String(given.logoPlace)) || ![given.logoSize, given.watermarkSize].every(Number.isFinite)) return { error: 'Choose the place and size of the logo.' }
+  if (given.logo === true && given.logoPlace === 'foot' && signs.length === MAX_SIGNS) return { error: 'There is no place for the logo between three signatures. Take one away or move the logo.' }
+  const landscape = type !== 'TC' && given.landscape === true, within = (size: unknown, least: number, most: number) => Math.round(Math.min(most, Math.max(least, Number(size))))
   if (type !== 'TC') {
     const problem = wordingProblem(type, wording)
     if (problem) return { error: problem }
   }
   return {
     design: {
-      style: given.style as Style, landscape: type !== 'TC' && given.landscape === true, main: given.main as string | null, accent: given.accent as string | null, title, wording: type === 'TC' ? '' : wording,
-      centred: given.centred === true, logo: given.logo === true, watermark: given.watermark === true, photo: type !== 'TC' && given.photo === true, signs, background: given.background as string | null,
+      style: given.style as Style, landscape, main: given.main as string | null, accent: given.accent as string | null, title, wording: type === 'TC' ? '' : wording,
+      centred: given.centred === true, nameFont: given.nameFont as NameFont,
+      logo: given.logo === true, logoPlace: given.logoPlace as LogoPlace, logoSize: within(given.logoSize, LOGO_SIZE.least, largestLogo(type, landscape)),
+      watermark: given.watermark === true, watermarkSize: within(given.watermarkSize, WATERMARK_SIZE.least, WATERMARK_SIZE.most), photo: type !== 'TC' && given.photo === true, signs, background: given.background as string | null,
     },
   }
 }
@@ -120,13 +167,14 @@ function values({ fields, ...details }: CertificateDetails, issued: string): Rec
 }
 
 /** The paragraphs as printed. A part in [brackets] is left out when nothing is known for it. A paragraph with only the name is printed large. */
-export function wordingLines(wording: string, details: CertificateDetails, issued: string): { text: string; large: boolean }[] {
+export function wordingLines(wording: string, details: CertificateDetails, issued: string): { text: string; large: boolean; parts: { text: string; name: boolean }[] }[] {
   const known = values(details, issued)
-  const fill = (text: string) => text.replace(NAMED, (_, name: string) => known[name] ?? '')
+  // The name is marked, because it is printed in a typeface of its own.
+  const fill = (text: string) => text.replace(NAMED, (_, name: string) => (name === 'name' ? `\u0001${known.name}\u0001` : (known[name] ?? '')))
   return wording.split('\n').map((line) => ({
     large: line.trim() === '{name}',
     text: fill(line.replace(/\[([^[\]]*)\]/g, (_, part: string) => ([...part.matchAll(NAMED)].every(([, name]) => known[name]) ? part : ''))).replace(/ {2,}/g, ' ').trim(),
-  })).filter(({ text }) => text)
+  })).map(({ large, text }) => ({ large, text: text.replaceAll('\u0001', ''), parts: text.split('\u0001').map((part, i) => ({ text: part, name: i % 2 === 1 })).filter((part) => part.text) })).filter(({ text }) => text)
 }
 
 export interface Shape { d: string; fill?: string; stroke?: string; width?: number; opacity?: number }
@@ -138,6 +186,10 @@ export const MARGINS: Record<Style, { x: number; y: number }> = { plain: { x: 48
 /** Sizes of the text in points. Centred designs are for awards, with large letters in the middle of the sheet. */
 export const textSizes = ({ centred, landscape }: Pick<Design, 'centred' | 'landscape'>) =>
   (centred ? { title: landscape ? 36 : 32, name: landscape ? 34 : 30, body: 17, gap: 8 } : { title: 22, name: 28, body: 14, gap: 16 })
+/** How much larger a name is within a sentence. */
+export const INLINE = 1.3
+/** From the margin to the logo at an edge, where ribbons cover the corners. */
+export const RIBBON = 44
 /** A seal is stamped. Everyone else signs on a line. */
 export const needsLine = (sign: string) => !/seal$/i.test(sign) || sign.startsWith('Principal')
 
@@ -187,7 +239,7 @@ function woven(w: number, h: number, edge: number, swing: number, phase: number)
 }
 
 /** What is drawn behind the text, in points. The preview and the PDF draw the same. */
-export function frame(design: Pick<Design, 'style' | 'landscape' | 'signs'>, { main, accent }: { main: string; accent: string }): Shape[] {
+export function frame(design: Pick<Design, 'style' | 'landscape' | 'signs'> & Partial<Pick<Design, 'logo' | 'logoPlace'>>, { main, accent }: { main: string; accent: string }): Shape[] {
   const { width: w, height: h } = paperSize(design)
   if (design.style === 'classic') {
     const e = 27, r = 18
@@ -217,8 +269,8 @@ export function frame(design: Pick<Design, 'style' | 'landscape' | 'signs'>, { m
     return [
       { d: box(w, h, 18), stroke: main, width: 2 }, { d: box(w, h, 24), stroke: accent, width: 1 },
       { d: wreath(w / 2, h / 2 + 6, size), fill: accent, opacity: 0.2 },
-      // Between two signatures. A third one needs the place.
-      ...(design.signs.length < 3 ? [
+      // Between two signatures. A third one or the logo needs the place.
+      ...(design.signs.length < 3 && !(design.logo && design.logoPlace === 'foot') ? [
         { d: path([[x - 15, y + 8], [x - 21, y + 50], [x - 10, y + 42], [x - 2, y + 50], [x, y + 12]], true) + path([[x + 15, y + 8], [x + 21, y + 50], [x + 10, y + 42], [x + 2, y + 50], [x, y + 12]], true), fill: main },
         { d: path(Array.from({ length: 48 }, (_, i) => { const far = i % 2 ? 25 : 28, turn = (i * Math.PI) / 24; return [x + Math.cos(turn) * far, y + Math.sin(turn) * far] }), true), fill: accent },
         { d: round(x, y, 20), fill: main }, { d: star(x, y, 13), fill: '#ffffff' },

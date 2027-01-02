@@ -371,12 +371,16 @@ HR and the super admin work here. HR cannot change their own record, salary or p
 - **Certificates**, **Certificates for an event** makes them for many students at once, from any class, each with an award such as first place
   or taking part. They print together.
 - Under **School**, **Certificate designs**, the super admin sets for each kind the style, paper, colours, title, wording, signatures, logo and
-  photo, or a background picture of the school's own. **Test print** shows the PDF before saving. The lines of a transfer certificate are fixed.
+  photo, or a background picture of the school's own. The student's name is printed in one of five cursive typefaces or like the other text.
+  The logo can stand next to or above the school's name, at either edge or between the signatures, and its size is set there too. **Test print** shows the PDF before saving. The lines of a transfer certificate are fixed.
+- **Certificates**, **Signatures** prints pictures of signatures above the names. The super admin adds one for each person who signs, from a
+  photo on white paper. The super admin and the accountant switch them on or off for each kind. A certificate keeps the signatures of the day
+  it was made, and **Print without signatures** leaves them out. The pictures are in a closed store that only the office can read.
 - A transfer certificate marks the student as having left. It warns about unpaid fees but does not stop.
 - Each kind has its own numbers, starting again every year, such as TC/2027/001. A certificate keeps the details and the
   design it was given with. Only the super admin can cancel one, which keeps it on record and puts a transferred student back.
 - Add the school's logo and affiliation number under **School**, **School details**.
-- All PDFs, receipts included, use a Latin typeface. Names in other scripts do not print correctly on them.
+- All PDFs, receipts included, use Latin typefaces. Names in other scripts do not print correctly on them.
 
 ### Merit students
 
