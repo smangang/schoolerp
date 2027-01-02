@@ -2,7 +2,9 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { whoFor } from '@/app/homework/data'
+import { Pager } from '@/components/pager'
 import { paperName } from '@/lib/exams'
+import { address, readPage, slicePage, type Query } from '@/lib/paging'
 import { count } from '@/lib/quizzes'
 import { getSession } from '@/lib/session'
 import { getQuiz, getQuizResults } from '../data'
@@ -10,12 +12,15 @@ import { QuizButtons } from './quiz-buttons'
 
 export const metadata: Metadata = { title: 'Quiz' }
 
-export default async function QuizPage({ params }: { params: Promise<{ id: string }> }) {
+const PAGE = 50
+
+export default async function QuizPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Query> }) {
   const [session, quiz] = await Promise.all([getSession(), params.then(({ id }) => getQuiz(id))])
   if (!quiz) notFound()
   const results = await getQuizResults(quiz.id)
   const own = session?.role === 'teacher' && quiz.teacher_id === session.id
   const tried = results?.students.filter(({ tries }) => tries).length ?? 0
+  const { rows, page } = slicePage(results?.students ?? [], readPage(await searchParams), PAGE)
   const cell = 'px-3 py-2 text-right whitespace-nowrap tabular-nums'
   return (
     <main className="mx-auto max-w-3xl px-4 pt-8 pb-16 sm:px-6">
@@ -44,7 +49,7 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
         </ol>
       </section>
 
-      <section className="mt-8">
+      <section id="students" className="mt-8">
         <h2 className="text-2xl font-bold">Students</h2>
         {!results ? <p>You no longer teach this subject here, so the scores are closed.</p>
           : !results.students.length ? <p>No students here yet.</p> : (
@@ -56,7 +61,7 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
                     <th scope="col" className="px-3 py-2">Student</th><th scope="col" className={cell}>First try</th><th scope="col" className={cell}>Best</th><th scope="col" className={cell}>Tries</th>
                   </tr></thead>
                   <tbody className="divide-y">
-                    {results.students.map((row) => (
+                    {rows.map((row) => (
                       <tr key={row.id}>
                         <th scope="row" className="px-3 py-2 text-left font-normal break-words">{row.full_name}{(quiz.sections ? row.roll_no : row.section_name) && <span className="text-muted-foreground">, {quiz.sections ? `roll ${row.roll_no}` : row.section_name}</span>}</th>
                         {row.tries ? <>
@@ -67,6 +72,7 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
                   </tbody>
                 </table>
               </div>
+              <Pager page={page} size={PAGE} total={results.students.length} href={(to) => `${address(`/quizzes/${quiz.id}`, { page: to })}#students`} />
             </>
           )}
       </section>

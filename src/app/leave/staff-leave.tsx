@@ -1,8 +1,10 @@
 import Link from 'next/link'
+import { Pager } from '@/components/pager'
 import { formatDate } from '@/lib/dates'
 import { getHolidays } from '@/lib/holiday-data'
 import { addDays } from '@/lib/homework'
 import { describeDays, describeSpan, KIND_LABEL, leaveDays, weekday, workingDates } from '@/lib/leave'
+import { address, span } from '@/lib/paging'
 import { createClient } from '@/lib/supabase/server'
 import { DAYS, type NamedLesson } from '@/lib/timetable'
 import { getYear, LEAVE, type Leave } from './data'
@@ -18,7 +20,7 @@ export async function StaffLeave({ now, page, path = '/leave', decides = true }:
   const [waiting, away, earlier, inYear] = await Promise.all([
     supabase.from('staff_leave').select(LEAVE).eq('status', 'Pending').order('starts').order('id').returns<Leave[]>(),
     supabase.from('staff_leave').select(LEAVE).eq('status', 'Approved').gte('ends', now).lte('starts', addDays(now, SOON)).order('starts').order('id').returns<Leave[]>(),
-    supabase.from('staff_leave').select(LEAVE, { count: 'exact' }).in('status', ['Approved', 'Declined']).order('decided_at', { ascending: false }).order('id').range((page - 1) * PAGE, page * PAGE - 1).returns<Leave[]>(),
+    supabase.from('staff_leave').select(LEAVE, { count: 'exact' }).in('status', ['Approved', 'Declined']).order('decided_at', { ascending: false }).order('id').range(...span(page, PAGE)).returns<Leave[]>(),
     supabase.from('staff_leave').select('staff_id, starts, ends, half_day').eq('status', 'Approved').gte('ends', year.start_date).lte('starts', year.end_date).returns<Pick<Leave, 'staff_id' | 'starts' | 'ends' | 'half_day'>[]>(),
   ])
   // PGRST103: a page after the last one.
@@ -100,12 +102,7 @@ export async function StaffLeave({ now, page, path = '/leave', decides = true }:
               </li>
             ))}
           </ul>
-          {(total > PAGE || page > 1) && (
-            <nav aria-label="Pages" className="mt-6 flex justify-between">
-              {page > 1 ? <Link href={`${path}?page=${page - 1}`} className={link}>Previous page</Link> : <span />}
-              {total > page * PAGE && <Link href={`${path}?page=${page + 1}`} className={link}>Next page</Link>}
-            </nav>
-          )}
+          <Pager page={page} size={PAGE} total={total} href={(to) => address(path, { page: to })} />
         </section>
       )}
     </>

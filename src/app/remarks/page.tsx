@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Pager } from '@/components/pager'
 import { formatDate, today } from '@/lib/dates'
+import { address, readPage, span, type Query } from '@/lib/paging'
 import { createClient } from '@/lib/supabase/server'
 
 export const metadata: Metadata = { title: 'Remarks' }
@@ -9,13 +11,14 @@ const RECENT = 10
 interface Recent { id: string; body: string; shared: boolean; created_at: string; students: { id: string; full_name: string }; profiles: { full_name: string } | null }
 
 /** The sections to choose a student from, and what was written last. Row-level security keeps teachers to their own students. */
-export default async function RemarksPage() {
+export default async function RemarksPage({ searchParams }: { searchParams: Promise<Query> }) {
+  const page = readPage(await searchParams)
   const supabase = await createClient()
   const [overview, recent] = await Promise.all([
     supabase.rpc('attendance_overview', { day: today() }),
-    supabase.from('student_remarks').select('id, body, shared, created_at, students!inner(id, full_name), profiles(full_name)').order('created_at', { ascending: false }).order('id').limit(RECENT).returns<Recent[]>(),
+    supabase.from('student_remarks').select('id, body, shared, created_at, students!inner(id, full_name), profiles(full_name)', { count: 'exact' }).order('created_at', { ascending: false }).order('id').range(...span(page, RECENT)).returns<Recent[]>(),
   ])
-  const error = overview.error ?? recent.error
+  const error = overview.error ?? (recent.error?.code === 'PGRST103' ? null : recent.error)
   if (error) throw new Error(`Reading remarks failed: ${error.message}`)
   const sections = (overview.data as { section_id: string; class_name: string; section_name: string; students: number }[]).filter(({ students }) => students)
   return (
@@ -29,11 +32,11 @@ export default async function RemarksPage() {
           </ul>
         </>
       ) : <p className="mt-4 rounded-lg border border-dashed border-input p-6 text-muted-foreground">You have no students yet. Ask the super admin to make you a class teacher or give you a subject.</p>}
-      {recent.data!.length > 0 && (
+      {(recent.count ?? 0) > 0 && (
         <section aria-labelledby="recent" className="mt-10">
           <h2 id="recent" className="mb-3 text-xl font-bold">Written last</h2>
           <ul className="divide-y rounded-lg border bg-card">
-            {recent.data!.map((row) => (
+            {(recent.data ?? []).map((row) => (
               <li key={row.id} className="px-5 py-4">
                 <Link href={`/remarks/student/${row.students.id}`} className="font-semibold break-words text-primary underline underline-offset-4">{row.students.full_name}</Link>
                 <p className="line-clamp-3 break-words">{row.body}</p>
@@ -41,6 +44,7 @@ export default async function RemarksPage() {
               </li>
             ))}
           </ul>
+          <Pager page={page} size={RECENT} total={recent.count ?? 0} href={(to) => `${address('/remarks', { page: to })}#recent`} />
         </section>
       )}
     </main>

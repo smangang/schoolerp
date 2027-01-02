@@ -1252,7 +1252,7 @@ select pg_temp.act_as('00000000-0000-0000-0000-000000000005');
 select pg_temp.check_refused('parent reads a list', $$select whatsapp_list('families')$$);
 select pg_temp.act_as(null, 'anon');
 select pg_temp.check_refused('visitor reads a list', $$select whatsapp_list('families')$$);
-select pg_temp.check_refused('visitor reads notices', 'select notice_list()');
+select pg_temp.check_refused('visitor reads notices', 'select notice_page(0, 20)');
 
 select pg_temp.act_as('00000000-0000-0000-0000-000000000007');
 select pg_temp.check_count('former admin sees no settings', 'select id from system_settings', 0);

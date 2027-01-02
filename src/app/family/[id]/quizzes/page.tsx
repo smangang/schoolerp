@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Pager } from '@/components/pager'
 import { paperName } from '@/lib/exams'
+import { address, readPage, type Query } from '@/lib/paging'
 import { count as counted } from '@/lib/quizzes'
 import { getSession } from '@/lib/session'
 import { getChild } from '../../data'
@@ -9,9 +11,9 @@ import { getChildQuizzes, howItWent } from '../../quiz-data'
 export const metadata: Metadata = { title: 'Practice quizzes' }
 const PAGE = 20
 
-export default async function ChildQuizzes({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function ChildQuizzes({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Query> }) {
   const [child, query, session] = [await getChild((await params).id), await searchParams, await getSession()]
-  const page = typeof query.page === 'string' && /^[1-9]\d{0,3}$/.test(query.page) ? Number(query.page) : 1
+  const page = readPage(query)
   const { rows, count } = child.status === 'Active' ? await getChildQuizzes(child, { page, size: PAGE }) : { rows: [], count: 0 }
   const student = session?.role === 'student'
   const base = `/family/${child.id}/quizzes`
@@ -34,12 +36,7 @@ export default async function ChildQuizzes({ params, searchParams }: { params: P
           ))}
         </ul>
       ) : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">No quizzes yet. They appear here when a teacher shares one.</p>}
-      {(count > PAGE || page > 1) && (
-        <nav aria-label="Pages" className="mt-6 flex justify-between">
-          {page > 1 ? <Link href={`${base}?page=${page - 1}`} className={link}>Previous page</Link> : <span />}
-          {count > page * PAGE && <Link href={`${base}?page=${page + 1}`} className={link}>Next page</Link>}
-        </nav>
-      )}
+      <Pager page={page} size={PAGE} total={count} href={(to) => address(base, { page: to })} />
     </main>
   )
 }

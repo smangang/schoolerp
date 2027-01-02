@@ -1,25 +1,28 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Pager } from '@/components/pager'
 import { buttonVariants } from '@/components/ui/button'
 import { formatDate, today } from '@/lib/dates'
 import { clock } from '@/lib/exams'
 import { isOver } from '@/lib/meetings'
+import { address, readPage, slicePage, type Query } from '@/lib/paging'
 import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 import { classNames, MEETING, type Meeting } from './data'
 
 export const metadata: Metadata = { title: 'Parent-teacher meetings' }
-const SHOWN = 50
+const PAGE = 20
 
-export default async function MeetingsPage() {
-  const [session, supabase] = await Promise.all([getSession(), createClient()])
+export default async function MeetingsPage({ searchParams }: { searchParams: Promise<Query> }) {
+  const [session, supabase, query] = await Promise.all([getSession(), createClient(), searchParams])
   const admin = session?.role === 'super_admin'
-  const { data, error } = await supabase.from('meetings').select(MEETING).order('held_on', { ascending: false }).order('starts').order('id').limit(SHOWN).returns<Meeting[]>()
+  const { data, error } = await supabase.from('meetings').select(MEETING).order('held_on', { ascending: false }).order('starts').order('id').returns<Meeting[]>()
   if (error) throw new Error(`Reading meetings failed: ${error.message}`)
   const now = today()
+  const past = data.filter(({ held_on }) => isOver(held_on, now)), { rows, page } = slicePage(past, readPage(query), PAGE)
   const lists = [
     { title: 'Coming', rows: data.filter(({ held_on }) => !isOver(held_on, now)).reverse() },
-    { title: 'Past', rows: data.filter(({ held_on }) => isOver(held_on, now)) },
+    { title: 'Past', rows },
   ].filter(({ rows }) => rows.length)
   return (
     <main className="mx-auto max-w-3xl px-4 pb-16 sm:px-6">
@@ -43,6 +46,7 @@ export default async function MeetingsPage() {
           </ul>
         </section>
       ))}
+      <Pager label="Pages of past meetings" page={page} size={PAGE} total={past.length} href={(to) => address('/meetings', { page: to })} />
       {!data.length && <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">{admin ? 'No meetings yet. Add a day, and the parents of the chosen classes can book times with each teacher.' : 'No meetings yet. The super admin sets the day.'}</p>}
     </main>
   )

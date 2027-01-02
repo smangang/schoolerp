@@ -1,6 +1,8 @@
 import 'server-only'
 import { cache } from 'react'
 import type { CmsItem, CmsType } from './cms'
+import { today } from './dates'
+import { span } from './paging'
 import { createClient } from './supabase/server'
 
 export interface SiteInfo {
@@ -42,6 +44,20 @@ export async function listPublished(type: CmsType, limit: number): Promise<CmsIt
   ).limit(limit)
   if (error) throw new Error(`Reading website content failed: ${error.message}`)
   return data as CmsItem[]
+}
+
+/** One page of a section. Events that have passed are turned over, and those to come are all on the first page. */
+export async function pagePublished(type: CmsType, page: number, size: number): Promise<{ rows: CmsItem[]; total: number; coming: CmsItem[] }> {
+  const supabase = await createClient(), now = today(), events = type === 'Event'
+  const list = supabase.from('cms_content').select(COLUMNS, { count: 'exact' }).eq('is_public', true).lte('published_at', new Date().toISOString()).eq('type', type)
+  const [some, next] = await Promise.all([
+    (events ? list.lt('event_date', now).order('event_date', { ascending: false }) : list.order('published_at', { ascending: false })).order('id').range(...span(page, size)),
+    events && page === 1 ? published(supabase).eq('type', type).gte('event_date', now).order('event_date').order('id') : null,
+  ])
+  // PGRST103: a page after the last one.
+  const error = next?.error ?? (some.error?.code === 'PGRST103' ? null : some.error)
+  if (error) throw new Error(`Reading website content failed: ${error.message}`)
+  return { rows: (some.data ?? []) as CmsItem[], total: some.count ?? 0, coming: (next?.data ?? []) as CmsItem[] }
 }
 
 export const getPublished = cache(async (type: CmsType, slug: string): Promise<CmsItem | null> => {

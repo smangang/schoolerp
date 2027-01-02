@@ -1,17 +1,22 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getStaff } from '@/app/staff/data'
+import { Pager } from '@/components/pager'
 import { buttonVariants } from '@/components/ui/button'
 import { today } from '@/lib/dates'
 import { money, monthName } from '@/lib/fees'
+import { address, readPage, slicePage, type Query } from '@/lib/paging'
 import { nextMonths, standing } from '@/lib/payroll'
 import { getMonths, getSettings } from './data'
 import { StartMonth } from './run-forms'
 
 export const metadata: Metadata = { title: 'Payroll' }
 
-export default async function PayrollPage() {
-  const [months, { staff }, settings] = await Promise.all([getMonths(), getStaff(), getSettings()])
+const PAGE = 12
+
+export default async function PayrollPage({ searchParams }: { searchParams: Promise<Query> }) {
+  const [months, { staff }, settings, query] = await Promise.all([getMonths(), getStaff(), getSettings(), searchParams])
+  const { rows, page } = slicePage(months, readPage(query), PAGE)
   const now = today(), without = staff.filter(({ salary, left_on }) => salary === null && (!left_on || left_on >= now)), next = nextMonths(months, now)
   const link = 'text-primary underline underline-offset-4'
   return (
@@ -28,7 +33,7 @@ export default async function PayrollPage() {
       {staff.length > 0 && (next.length > 0 ? <StartMonth months={next.map((value) => ({ value, name: monthName(value) }))} /> : months[0]?.status !== 'Approved' ? <p className="text-muted-foreground">Finish {monthName(months[0].month.slice(0, 7))} before the next month.</p> : <p className="text-muted-foreground">The next month can be prepared when it has begun.</p>)}
       {months.length > 0 && (
         <ul className="mt-8 divide-y rounded-lg border bg-card">
-          {months.map((run) => (
+          {rows.map((run) => (
             <li key={run.month}>
               <Link href={`/payroll/${run.month.slice(0, 7)}`} className="grid gap-x-6 px-4 py-3 hover:bg-muted sm:grid-cols-[1fr_8rem_10rem_16rem] sm:items-center">
                 <span className="font-semibold">{monthName(run.month.slice(0, 7))}</span>
@@ -40,6 +45,7 @@ export default async function PayrollPage() {
           ))}
         </ul>
       )}
+      <Pager page={page} size={PAGE} total={months.length} href={(to) => address('/payroll', { page: to })} />
     </main>
   )
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Pager } from '@/components/pager'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -33,7 +34,6 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   // Asking for a page past the end is an error to PostgREST and an empty list to people.
   if (error && error.code !== 'PGRST103') throw new Error(`Reading certificates failed: ${error.message}`)
   const rows = data ?? []
-  const pages = Math.ceil((count ?? 0) / PAGE_SIZE)
   const pageLink = (to: number) => `/admin/students/certificates?${new URLSearchParams({ q: search, type, ...(batch && { batch }), page: String(to) })}`
   return (
     <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6">
@@ -71,13 +71,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
           ))}
         </ul>
       ) : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">{search || type || batch || page > 1 ? 'No certificate matches.' : 'No certificates yet.'}</p>}
-      {(pages > 1 || page > 1) && (
-        <nav aria-label="Pages" className="mt-5 flex items-center justify-between">
-          {page > 1 ? <Link href={pageLink(page - 1)} className="text-primary underline underline-offset-4">Previous</Link> : <span />}
-          <span>Page {page} of {Math.max(pages, 1)}</span>
-          {page < pages ? <Link href={pageLink(page + 1)} className="text-primary underline underline-offset-4">Next</Link> : <span />}
-        </nav>
-      )}
+      <Pager page={page} size={PAGE_SIZE} total={count ?? 0} href={pageLink} />
     </main>
   )
 }

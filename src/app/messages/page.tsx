@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Pager } from '@/components/pager'
 import { formatDateTime } from '@/lib/dates'
+import { address, readPage, type Query } from '@/lib/paging'
 import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 import { describeProgress, type ListSize, type Progress } from '@/lib/whatsapp-lists'
@@ -8,14 +10,17 @@ import { SetupNote } from './setup-note'
 
 export const metadata: Metadata = { title: 'WhatsApp lists' }
 
+const PAGE = 20
+
 interface Notice extends Progress { id: string; list_name: string; words: string; created_at: string; sender: string | null }
 
-export default async function ListsPage() {
+export default async function ListsPage({ searchParams }: { searchParams: Promise<Query> }) {
+  const page = readPage(await searchParams)
   const supabase = await createClient()
-  const [lists, notices, session] = await Promise.all([supabase.rpc('whatsapp_lists'), supabase.rpc('notice_list'), getSession()])
+  const [lists, notices, session] = await Promise.all([supabase.rpc('whatsapp_lists'), supabase.rpc('notice_page', { skip: (page - 1) * PAGE, take: PAGE }), getSession()])
   const error = lists.error ?? notices.error
   if (error) throw new Error(`Reading the WhatsApp lists failed: ${error.message}`)
-  const { ready, online, lists: all } = lists.data as { ready: boolean; online: boolean; lists: ListSize[] }, sent = notices.data as Notice[]
+  const { ready, online, lists: all } = lists.data as { ready: boolean; online: boolean; lists: ListSize[] }, { total, notices: sent } = notices.data as { total: number; notices: Notice[] }
   const groups = [{ title: 'Groups', rows: all.filter(({ key }) => !key.includes('-')) }, { title: 'Classes', rows: all.filter(({ key }) => key.includes('-')) }]
   return (
     <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6">
@@ -55,7 +60,8 @@ export default async function ListsPage() {
               </li>
             ))}
           </ul>
-        ) : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">Notices sent from the portal are listed here.</p>}
+        ) : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">{total ? 'No notices on this page.' : 'Notices sent from the portal are listed here.'}</p>}
+        <Pager label="Pages of notices" page={page} size={PAGE} total={total} href={(to) => `${address('/messages', { page: to })}#sent`} />
       </section>
     </main>
   )

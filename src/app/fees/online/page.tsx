@@ -1,25 +1,34 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { ListFilter } from '@/components/list-filter'
+import { Pager } from '@/components/pager'
 import { formatDateTime } from '@/lib/dates'
 import { money, receiptNo } from '@/lib/fees'
 import { getGatewayState } from '@/lib/gateway'
 import { getRazorpayKeys } from '@/lib/online-payments'
+import { address, readPage, searchOf, span, type Query } from '@/lib/paging'
 import { isTestKey } from '@/lib/razorpay'
+import { searchFilter } from '@/lib/search'
 import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 import { GiveBack, KeysForm, OnlineSwitch, TestPayment, WebhookSecret } from './online-forms'
 
 export const metadata: Metadata = { title: 'Online payments' }
-const SHOWN = 100
+const PAGE = 50
 
 interface Row { id: string; student_id: string; full_name: string; admission_no: string; amount: number; payment_id: string; paid_at: string; refunded: number; receipt_no: number | null; receipt_cancelled: boolean; to_refund: number }
 
-export default async function OnlinePaymentsPage() {
+export default async function OnlinePaymentsPage({ searchParams }: { searchParams: Promise<Query> }) {
+  const query = await searchParams, page = readPage(query), search = searchOf(query)
   const supabase = await createClient()
   const admin = (await getSession())?.role === 'super_admin'
-  const list = () => supabase.from('online_payment_list').select('id, student_id, full_name, admission_no, amount, payment_id, paid_at, refunded, receipt_no, receipt_cancelled, to_refund').order('paid_at', { ascending: false })
-  const [recent, owed] = await Promise.all([list().limit(SHOWN).returns<Row[]>(), list().gt('to_refund', 0).returns<Row[]>()])
-  if (recent.error || owed.error) throw new Error(`Reading the online payments failed: ${(recent.error ?? owed.error)?.message}`)
+  const list = () => supabase.from('online_payment_list').select('id, student_id, full_name, admission_no, amount, payment_id, paid_at, refunded, receipt_no, receipt_cancelled, to_refund', { count: 'exact' }).order('paid_at', { ascending: false }).order('id')
+  const words = searchFilter(['full_name', 'admission_no', 'payment_id'], search)
+  const [recent, owed] = await Promise.all([(words ? list().or(words) : list()).range(...span(page, PAGE)).returns<Row[]>(), list().gt('to_refund', 0).returns<Row[]>()])
+  // PGRST103: a page after the last one.
+  const error = owed.error ?? (recent.error?.code === 'PGRST103' ? null : recent.error)
+  if (error) throw new Error(`Reading the online payments failed: ${error.message}`)
+  const rows = recent.data ?? [], total = recent.count ?? 0
 
   return (
     <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6">
@@ -27,12 +36,12 @@ export default async function OnlinePaymentsPage() {
       <h1 className="mt-3 mb-6 text-3xl font-bold">Online payments</h1>
       <div className={admin ? 'grid items-start gap-x-14 gap-y-10 md:grid-cols-[1fr_22rem]' : undefined}>
         <div className="space-y-10">
-          {owed.data.length > 0 && (
+          {owed.data!.length > 0 && (
             <section aria-labelledby="owed">
               <h2 id="owed" className="mb-1 text-xl font-bold">To give back</h2>
               <p className="mb-3 text-muted-foreground">The bills were already paid when this money arrived, or the receipt was cancelled.{!admin && ' Only the super admin can give it back.'}</p>
               <ul className="divide-y rounded-lg border bg-card">
-                {owed.data.map((row) => (
+                {owed.data!.map((row) => (
                   <li key={row.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-4 py-3">
                     <Payment row={row} />
                     {admin ? <GiveBack id={row.id} amount={row.to_refund} name={row.full_name} /> : <strong>{money(row.to_refund)}</strong>}
@@ -43,10 +52,11 @@ export default async function OnlinePaymentsPage() {
           )}
           <section aria-labelledby="recent">
             <h2 id="recent" className="mb-3 text-xl font-bold">Payments</h2>
-            {recent.data.length ? (
+            {(search || total > PAGE) && <ListFilter path="/fees/online" search={{ value: search, label: 'name, admission number or payment ID' }} />}
+            {rows.length ? (
               <>
                 <ul className="divide-y rounded-lg border bg-card">
-                  {recent.data.map((row) => (
+                  {rows.map((row) => (
                     <li key={row.id} className="flex flex-wrap items-baseline justify-between gap-x-6 px-4 py-3">
                       <Payment row={row} />
                       <span className="text-right">
@@ -56,9 +66,9 @@ export default async function OnlinePaymentsPage() {
                     </li>
                   ))}
                 </ul>
-                {recent.data.length === SHOWN && <p className="mt-2 text-muted-foreground">The last {SHOWN}. Older ones are under <Link href="/fees/collection" className="text-primary underline underline-offset-4">Collection</Link>.</p>}
               </>
-            ) : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">Payments that parents make online are listed here, each with its receipt.</p>}
+            ) : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">{search || page > 1 ? 'No payment matches.' : 'Payments that parents make online are listed here, each with its receipt.'}</p>}
+            <Pager page={page} size={PAGE} total={total} href={(to) => address('/fees/online', { q: search, page: to })} />
           </section>
         </div>
         {admin && <Settings />}

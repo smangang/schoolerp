@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ExcelLink } from '@/components/excel-link'
+import { Pager } from '@/components/pager'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -35,7 +36,6 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   // Asking for a page past the end is an error to PostgREST and an empty list to people.
   if (error && error.code !== 'PGRST103') throw new Error(`Reading students failed: ${error.message}`)
   const rows = data ?? []
-  const pages = Math.ceil((count ?? 0) / PAGE_SIZE)
   const filtered = Boolean(search || place || status !== 'Active' || page > 1)
   const pageLink = (to: number) => `/admin/students?${new URLSearchParams({ q: search, place, status, page: String(to) })}`
 
@@ -93,13 +93,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           {filtered ? 'Nobody matches. Try another class, status or search.' : 'Add students one at a time, or bring in your whole list from Excel.'}
         </p>
       )}
-      {(pages > 1 || page > 1) && (
-        <nav aria-label="Pages" className="mt-5 flex items-center justify-between">
-          {page > 1 ? <Link href={pageLink(page - 1)} className="text-primary underline underline-offset-4">Previous</Link> : <span />}
-          <span>Page {page} of {Math.max(pages, 1)}</span>
-          {page < pages ? <Link href={pageLink(page + 1)} className="text-primary underline underline-offset-4">Next</Link> : <span />}
-        </nav>
-      )}
+      <Pager page={page} size={PAGE_SIZE} total={count ?? 0} href={pageLink} />
     </main>
   )
 }

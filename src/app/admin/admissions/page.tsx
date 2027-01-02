@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Pager } from '@/components/pager'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { STATUS_LABEL, STATUSES, type AdmissionStatus } from '@/lib/admission-form'
@@ -42,7 +43,6 @@ export default async function AdmissionsPage({ searchParams }: { searchParams: P
   // Asking for a page past the end is an error to PostgREST and an empty list to people.
   if (error && error.code !== 'PGRST103') throw new Error(`Reading admissions failed: ${error.message}`)
   const rows = data ?? []
-  const pages = Math.ceil((count ?? 0) / PAGE_SIZE)
 
   const href = (changes: { status?: string; page?: number }) => {
     const next = new URLSearchParams()
@@ -87,13 +87,7 @@ export default async function AdmissionsPage({ searchParams }: { searchParams: P
           {status || search || page > 1 ? 'Nothing matches. Try another status or search.' : 'Applications sent from the website appear here.'}
         </p>
       )}
-      {(pages > 1 || page > 1) && (
-        <nav aria-label="Pages" className="mt-5 flex items-center justify-between">
-          {page > 1 ? <Link href={href({ page: page - 1 })} className="text-primary underline underline-offset-4">Newer</Link> : <span />}
-          <span>Page {page} of {Math.max(pages, 1)}</span>
-          {page < pages ? <Link href={href({ page: page + 1 })} className="text-primary underline underline-offset-4">Older</Link> : <span />}
-        </nav>
-      )}
+      <Pager page={page} size={PAGE_SIZE} total={count ?? 0} href={(to) => href({ page: to })} />
     </main>
   )
 }

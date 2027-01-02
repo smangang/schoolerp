@@ -1,7 +1,10 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { ListFilter } from '@/components/list-filter'
+import { Pager } from '@/components/pager'
 import { buttonVariants } from '@/components/ui/button'
+import { address, matches, readPage, searchOf, slicePage, type Query } from '@/lib/paging'
 import { getSchoolName, getSession } from '@/lib/session'
 import { BLOCKED, contacts, showNumber } from '@/lib/whatsapp-lists'
 import { readList } from '../data'
@@ -10,11 +13,15 @@ import { SetupNote } from '../setup-note'
 
 export const metadata: Metadata = { title: 'WhatsApp list' }
 
-export default async function ListPage({ params }: { params: Promise<{ list: string }> }) {
-  const { list } = await params
+const PAGE = 25
+
+export default async function ListPage({ params, searchParams }: { params: Promise<{ list: string }>; searchParams: Promise<Query> }) {
+  const [{ list }, query] = await Promise.all([params, searchParams]), search = searchOf(query)
   const [found, session, school] = await Promise.all([readList(list), getSession(), getSchoolName()])
   if (!found) notFound()
   const { name, people, ready, online } = found, numbers = contacts(people).length, left = people.filter(({ blocked }) => blocked)
+  // Those without messages first, because something can be done about them.
+  const listed = [...left, ...people.filter(({ blocked }) => !blocked)].filter((person) => matches(search, person.name, person.detail, person.number)), { rows, page } = slicePage(listed, readPage(query), PAGE)
   return (
     <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6">
       <Link href="/messages" className="text-primary underline underline-offset-4">WhatsApp lists</Link>
@@ -40,16 +47,18 @@ export default async function ListPage({ params }: { params: Promise<{ list: str
         </div>
         <section aria-labelledby="people">
           <h2 id="people" className="mb-3 text-xl font-bold">On this list</h2>
-          {people.length ? (
-            <ul className="max-h-[40rem] divide-y overflow-y-auto rounded-lg border bg-card" tabIndex={0} aria-labelledby="people">
-              {[...left, ...people.filter(({ blocked }) => !blocked)].map((person, i) => (
+          {(search || people.length > PAGE) && <ListFilter path={`/messages/${list}`} search={{ value: search, label: 'name or number' }} />}
+          {rows.length ? (
+            <ul className="divide-y rounded-lg border bg-card">
+              {rows.map((person, i) => (
                 <li key={i} className="flex flex-wrap justify-between gap-x-6 px-4 py-2.5">
                   <span className="min-w-0 break-words"><span className="font-semibold">{person.name}</span> <span className="text-muted-foreground">{person.detail}</span></span>
                   {person.blocked ? <span className="text-wait">{BLOCKED[person.blocked]}</span> : <span className="tabular-nums">{showNumber(person.number!)}</span>}
                 </li>
               ))}
             </ul>
-          ) : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">Nobody yet.</p>}
+          ) : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">{people.length ? 'Nobody matches.' : 'Nobody yet.'}</p>}
+          <Pager page={page} size={PAGE} total={listed.length} href={(to) => `${address(`/messages/${list}`, { q: search, page: to })}#people`} />
           <p className="mt-3 text-muted-foreground">Students are reached at the number of their parents. Numbers come from the student and staff records, where messages can also be turned off for a person.</p>
         </section>
       </div>

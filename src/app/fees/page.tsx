@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ExcelLink } from '@/components/excel-link'
+import { Pager } from '@/components/pager'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -31,7 +32,6 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
   if (error && error.code !== 'PGRST103') throw new Error(`Reading fee accounts failed: ${error.message}`)
   if (totals.error) throw new Error(`Reading the fee totals failed: ${totals.error.message}`)
   const rows = data ?? []
-  const pages = Math.ceil((count ?? 0) / PAGE_SIZE)
   const pageLink = (to: number) => `/fees?${new URLSearchParams({ q: search, place, show, page: String(to) })}`
 
   return (
@@ -96,13 +96,7 @@ export default async function FeesPage({ searchParams }: { searchParams: Promise
           {search || place || page > 1 ? 'Nobody matches. Try another class or search.' : 'Set the fee amounts for each class, then make the bills for a month. Students who owe fees are listed here.'}
         </p>
       )}
-      {(pages > 1 || page > 1) && (
-        <nav aria-label="Pages" className="mt-5 flex items-center justify-between">
-          {page > 1 ? <Link href={pageLink(page - 1)} className="text-primary underline underline-offset-4">Previous</Link> : <span />}
-          <span>Page {page} of {Math.max(pages, 1)}</span>
-          {page < pages ? <Link href={pageLink(page + 1)} className="text-primary underline underline-offset-4">Next</Link> : <span />}
-        </nav>
-      )}
+      <Pager page={page} size={PAGE_SIZE} total={count ?? 0} href={pageLink} />
     </main>
   )
 }
