@@ -1,27 +1,30 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { Pager } from '@/components/pager'
 import { isUuid } from '@/lib/admission-form'
 import { formatDate } from '@/lib/dates'
+import { address, readPage, span, type Query } from '@/lib/paging'
 import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 import { DeleteRemark, RemarkForm } from './remark-form'
 
 export const metadata: Metadata = { title: 'Remarks' }
-const SHOWN = 200
+const SHOWN = 20
 
 interface Student { full_name: string; section_id: string | null; classes: { name: string }; sections: { section_name: string } | null }
 interface Remark { id: string; body: string; shared: boolean; created_at: string; author_id: string; profiles: { full_name: string } | null }
 
-export default async function StudentRemarksPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function StudentRemarksPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Query> }) {
+  const page = readPage(await searchParams)
   const { id } = await params
   if (!isUuid(id)) notFound()
   const [session, supabase] = await Promise.all([getSession(), createClient()])
   const [student, remarks] = await Promise.all([
     supabase.from('students').select('full_name, section_id, classes(name), sections(section_name)').eq('id', id).maybeSingle<Student>(),
-    supabase.from('student_remarks').select('id, body, shared, created_at, author_id, profiles(full_name)').eq('student_id', id).order('created_at', { ascending: false }).order('id').limit(SHOWN).returns<Remark[]>(),
+    supabase.from('student_remarks').select('id, body, shared, created_at, author_id, profiles(full_name)', { count: 'exact' }).eq('student_id', id).order('created_at', { ascending: false }).order('id').range(...span(page, SHOWN)).returns<Remark[]>(),
   ])
-  const error = student.error ?? remarks.error
+  const error = student.error ?? (remarks.error?.code === 'PGRST103' ? null : remarks.error)
   if (error) throw new Error(`Reading remarks failed: ${error.message}`)
   if (!student.data) notFound()
   const { full_name, section_id, classes, sections } = student.data
@@ -36,9 +39,9 @@ export default async function StudentRemarksPage({ params }: { params: Promise<{
       <RemarkForm student={id} />
       <section aria-labelledby="written" className="mt-10">
         <h2 id="written" className="mb-3 text-xl font-bold">Written so far</h2>
-        {remarks.data!.length ? (
+        {remarks.count ? (
           <ul className="space-y-4">
-            {remarks.data!.map((row) => (
+            {(remarks.data ?? []).map((row) => (
               <li key={row.id} className="rounded-lg border bg-card px-5 py-4">
                 <p className="break-words whitespace-pre-line">{row.body}</p>
                 <p className="mt-2 text-muted-foreground">{row.profiles?.full_name}, {formatDate(row.created_at)}</p>
@@ -50,6 +53,7 @@ export default async function StudentRemarksPage({ params }: { params: Promise<{
             ))}
           </ul>
         ) : <p className="text-muted-foreground">No remarks yet.</p>}
+        <Pager page={page} size={SHOWN} total={remarks.count ?? 0} href={(to) => `${address(`/remarks/student/${id}`, { page: to })}#written`} />
       </section>
     </main>
   )

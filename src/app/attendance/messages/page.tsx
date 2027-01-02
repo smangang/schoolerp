@@ -1,8 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
+import { ListFilter } from '@/components/list-filter'
+import { Pager } from '@/components/pager'
 import { formatDate, formatDateTime } from '@/lib/dates'
 import { getGatewayState } from '@/lib/gateway'
+import { address, one, readPage, searchOf, span, type Query } from '@/lib/paging'
+import { searchFilter } from '@/lib/search'
 import { getSchoolName, getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 import { cn } from '@/lib/utils'
@@ -11,20 +15,30 @@ import { getWhatsAppKeys, verifyToken } from '@/lib/whatsapp-sender'
 import { AccessForm, ReportSettings, TemplateCheck, TestMessage, WhatsAppSwitch } from './whatsapp-forms'
 
 export const metadata: Metadata = { title: 'WhatsApp messages' }
-const SHOWN = 200
+const PAGE = 50
+const STATES = { failed: ['Failed', 'Not sent'], waiting: ['Queued', 'Waiting'], sent: ['Sent', 'Sent'] } as const
 const KIND: Record<MessageKind, string> = { absence: 'Absent', fees: 'Fee reminder', notice: 'Notice' }
 const link = 'text-primary underline underline-offset-4'
 
 interface Row extends MessageState { id: string; kind: MessageKind; recipient: string; day: string; sent_at: string | null; students: { id: string; full_name: string; classes: { name: string }; sections: { section_name: string } | null } }
 
-export default async function MessagesPage() {
+export default async function MessagesPage({ searchParams }: { searchParams: Promise<Query> }) {
   const role = (await getSession())?.role
   if (role !== 'super_admin' && role !== 'accountant') redirect('/attendance')
-  const { data, error } = await (await createClient()).from('outbound_queue')
-    .select('id, kind, recipient, day, status, delivery, error, sent_at, students!inner(id, full_name, classes(name), sections(section_name))')
-    .order('day', { ascending: false }).order('created_at', { ascending: false }).order('id').limit(SHOWN).returns<Row[]>()
-  if (error) throw new Error(`Reading the messages failed: ${error.message}`)
-  const days = [...new Set(data.map(({ day }) => day))]
+  const query = await searchParams, page = readPage(query), search = searchOf(query)
+  const kind = (['absence', 'fees'] as const).find((known) => known === one(query, 'kind')) ?? ''
+  const state = (['failed', 'waiting', 'sent'] as const).find((known) => known === one(query, 'state')) ?? ''
+  let list = (await createClient()).from('outbound_queue')
+    .select('id, kind, recipient, day, status, delivery, error, sent_at, students!inner(id, full_name, classes(name), sections(section_name))', { count: 'exact' })
+  if (kind) list = list.eq('kind', kind)
+  if (state) list = list.eq('status', STATES[state][0])
+  const words = searchFilter(['full_name', 'admission_no'], search)
+  if (words) list = list.or(words, { referencedTable: 'students' })
+  const { data, error, count } = await list.order('day', { ascending: false }).order('created_at', { ascending: false }).order('id').range(...span(page, PAGE)).returns<Row[]>()
+  // PGRST103: a page after the last one.
+  if (error && error.code !== 'PGRST103') throw new Error(`Reading the messages failed: ${error.message}`)
+  const rows = data ?? [], filters = { q: search, kind, state }, filtered = Boolean(search || kind || state)
+  const days = [...new Set(rows.map(({ day }) => day))]
   return (
     <main className="mx-auto max-w-5xl px-4 pt-8 pb-16 sm:px-6">
       <Link href="/attendance" className={link}>Attendance</Link>
@@ -32,11 +46,17 @@ export default async function MessagesPage() {
       <p className="mb-6 text-muted-foreground">About absence and fees. Notices to a class, the staff or everyone are under <Link href="/messages" className={link}>WhatsApp lists</Link>.</p>
       <div className={role === 'super_admin' ? 'grid items-start gap-x-14 gap-y-10 md:grid-cols-[1fr_22rem]' : undefined}>
         <div className="space-y-8">
+          {(rows.length > 0 || filtered) && (
+            <ListFilter path="/attendance/messages" search={{ value: search, label: 'name or admission number' }} choices={[
+              { name: 'kind', label: 'What about', value: kind, options: [['', 'Absence and fees'], ['absence', 'Absence'], ['fees', 'Fee reminders']] },
+              { name: 'state', label: 'How it went', value: state, options: [['', 'Sent or not'], ...(['failed', 'waiting', 'sent'] as const).map((value) => [value, STATES[value][1]] as const)] },
+            ]} />
+          )}
           {days.length ? days.map((day) => (
             <section key={day} aria-labelledby={day}>
               <h2 id={day} className="mb-3 text-xl font-bold">{formatDate(day)}</h2>
               <ul className="divide-y rounded-lg border bg-card">
-                {data.filter((row) => row.day === day).map((row) => (
+                {rows.filter((row) => row.day === day).map((row) => (
                   <li key={row.id} className="px-4 py-3 break-words">
                     <Link href={`/admin/students/${row.students.id}`} className={cn(link, 'font-semibold')}>{row.students.full_name}</Link> <span className="text-muted-foreground">{row.students.classes.name} {row.students.sections?.section_name}</span>
                     <p className={row.status === 'Failed' ? 'text-destructive' : row.status === 'Queued' ? 'text-wait' : 'text-muted-foreground'}>{KIND[row.kind]}. {describeMessage(row)}</p>
@@ -45,8 +65,8 @@ export default async function MessagesPage() {
                 ))}
               </ul>
             </section>
-          )) : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">Messages to parents about absence and overdue fees are listed here.</p>}
-          {data.length === SHOWN && <p className="text-muted-foreground">Only the last {SHOWN} are listed.</p>}
+          )) : <p className="rounded-lg border border-dashed border-input p-6 text-muted-foreground">{filtered ? 'No message matches.' : 'Messages to parents about absence and overdue fees are listed here.'}</p>}
+          <Pager page={page} size={PAGE} total={count ?? 0} href={(to) => address('/attendance/messages', { ...filters, page: to })} />
         </div>
         {role === 'super_admin' && <Settings />}
       </div>

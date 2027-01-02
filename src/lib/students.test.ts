@@ -68,4 +68,5 @@ test('admission numbers count up and searches are safe', () => {
   assert.deepEqual(['1042', 'SCH/2026/009', 'A99', 'none'].map(nextNumber), ['1043', 'SCH/2026/010', 'A100', null])
   assert.equal(searchFilter(['a', 'b'], ' x,y) '), 'a.ilike.%x y%,b.ilike.%x y%')
   assert.equal(searchFilter(['a'], '%('), null)
+  assert.equal(searchFilter(['a'], 'pay_123'), 'a.ilike.%pay_123%')
 })

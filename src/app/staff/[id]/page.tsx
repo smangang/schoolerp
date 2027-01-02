@@ -2,9 +2,11 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ROLES } from '@/app/admin/staff/roles'
+import { Pager } from '@/components/pager'
 import { isUuid } from '@/lib/admission-form'
 import { formatDate, today } from '@/lib/dates'
 import { money, monthName } from '@/lib/fees'
+import { address, readPage, slicePage, type Query } from '@/lib/paging'
 import { salaryTotal, staffNo, STAFF_KIND_LABEL, type PayLine, type Payslip } from '@/lib/payroll'
 import { getSession } from '@/lib/session'
 import type { StaffRole } from '@/lib/staff-roles'
@@ -15,9 +17,10 @@ import { AdvanceForm, ChangeAdvance, DeleteRecord, RemoveSalary, SalaryForm } fr
 
 export const metadata: Metadata = { title: 'Staff record' }
 
+const PAGE = 12
 const words = (lines: PayLine[]) => lines.map(({ name, amount }) => `${name} ${money(amount)}`).join(', ')
 
-export default async function RecordPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function RecordPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Query> }) {
   const { id } = await params
   const person = isUuid(id) ? await getEmployee(id) : null
   if (!person) notFound()
@@ -26,12 +29,13 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
     getSession(), getStaff(),
     supabase.from('staff_salaries').select('starts, basic, da, allowances, deductions, set_at').eq('employee_id', id).order('starts', { ascending: false }).returns<Salary[]>(),
     supabase.rpc('advance_list', { employee: id }),
-    supabase.from('payslips').select('id, month, net, days, payment_id').eq('employee_id', id).order('month', { ascending: false }).limit(24).returns<Pick<Payslip, 'id' | 'month' | 'net' | 'days' | 'payment_id'>[]>(),
+    supabase.from('payslips').select('id, month, net, days, payment_id').eq('employee_id', id).order('month', { ascending: false }).returns<Pick<Payslip, 'id' | 'month' | 'net' | 'days' | 'payment_id'>[]>(),
     supabase.from('payroll_runs').select('month').eq('status', 'Approved').order('month', { ascending: false }).limit(1).returns<{ month: string }[]>(),
     person.profile_id ? supabase.from('profiles').select('id, full_name, role, phone').eq('id', person.profile_id).maybeSingle<{ id: string; full_name: string; role: StaffRole; phone: string | null }>() : null,
   ])
   const error = salaries.error ?? advances.error ?? slips.error ?? runs.error ?? account?.error
   if (error) throw new Error(`Reading a staff record failed: ${error.message}`)
+  const paid = slicePage(slips.data!, readPage(await searchParams), PAGE)
   const own = session?.role !== 'super_admin' && person.profile_id === session?.id
   const choices = [...(account?.data ? [{ id: account.data.id, name: account.data.full_name, role: account.data.role, phone: account.data.phone }] : []), ...accounts].filter((one) => session?.role === 'super_admin' || one.id !== session?.id)
     .map(({ id, name, role, phone }) => ({ id, name, label: ROLES[role]?.label ?? 'Staff', phone, teaching: role === 'teacher' }))
@@ -87,10 +91,11 @@ export default async function RecordPage({ params }: { params: Promise<{ id: str
         <section aria-labelledby="slips">
           <h2 id="slips" className="mb-3 text-xl font-bold">Payslips</h2>
           <ul className="divide-y rounded-lg border bg-card">
-            {slips.data!.map((slip) => (
+            {paid.rows.map((slip) => (
               <li key={slip.id} className="flex flex-wrap justify-between gap-x-6 px-5 py-2.5"><Link href={`/payroll/${slip.month.slice(0, 7)}/${slip.id}`} className={link}>{monthName(slip.month.slice(0, 7))}</Link><span>{money(slip.net)}{slip.payment_id ? <span className="text-open">, paid</span> : <span className="text-muted-foreground">, not paid</span>}</span></li>
             ))}
           </ul>
+          <Pager page={paid.page} size={PAGE} total={slips.data!.length} href={(to) => `${address(`/staff/${id}`, { page: to })}#slips`} />
         </section>
       )}
 

@@ -1,11 +1,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Pager } from '@/components/pager'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import { isUuid } from '@/lib/admission-form'
 import { formatDate, today } from '@/lib/dates'
 import { paperName } from '@/lib/exams'
 import { addDays, dueLabel, fileLabels, NOTES_DAYS } from '@/lib/homework'
+import { readPage } from '@/lib/paging'
 import { getSession } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 import { cn } from '@/lib/utils'
@@ -19,7 +21,7 @@ type Query = Record<'show' | 'section' | 'page', string | string[] | undefined>
 export default async function HomeworkPage({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams
   const past = query.show === 'past'
-  const page = typeof query.page === 'string' && /^[1-9]\d{0,3}$/.test(query.page) ? Number(query.page) : 1
+  const page = readPage(query)
   const [session, supabase] = await Promise.all([getSession(), createClient()])
   const teacher = session!.role === 'teacher'
   const overview = await supabase.rpc('attendance_overview', { day: today() })
@@ -103,12 +105,7 @@ export default async function HomeworkPage({ searchParams }: { searchParams: Pro
           {past ? 'No past homework.' : teacher ? 'Nothing is due. Set homework for a class you teach, or share notes without a due date.' : 'Nothing is due. Teachers set homework for the classes they teach.'}
         </p>
       )}
-      {((count ?? 0) > PAGE || page > 1) && (
-        <nav aria-label="Pages" className="mt-6 flex justify-between">
-          {page > 1 ? <Link href={href({ page: page - 1 })} className="text-primary underline underline-offset-4">Previous page</Link> : <span />}
-          {(count ?? 0) > page * PAGE && <Link href={href({ page: page + 1 })} className="text-primary underline underline-offset-4">Next page</Link>}
-        </nav>
-      )}
+      <Pager page={page} size={PAGE} total={count ?? 0} href={(to) => href({ page: to })} />
     </main>
   )
 }

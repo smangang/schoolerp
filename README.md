@@ -143,6 +143,12 @@ Everyone lands on their own dashboard after signing in. Figures lead to the scre
   number is already in the portal are left as they are, so a longer version of the same list can be imported later.
 - Set an application to **Approved** and choose **Add as a student** to carry its details and photo over.
 
+### Long lists
+
+- Long lists are shown a page at a time, with the number of rows below. A search or filter stays on while the pages are turned.
+- Printing the collection or the expenses prints every row of the list, not only the page on the screen.
+- Class registers, marks and the payroll of a month stay on one page, so that nothing that was ticked or typed is missed.
+
 ### Excel
 
 - **Save as Excel** downloads the list on the screen, with the same class, days and search: students, fees owed, collection, expenses and
