@@ -145,6 +145,15 @@ Everyone lands on their own dashboard after signing in. Figures lead to the scre
   number is already in the portal are left as they are, so a longer version of the same list can be imported later.
 - Set an application to **Approved** and choose **Add as a student** to carry its details and photo over.
 
+### Quick search
+
+- **Search** at the top of every screen, or **Ctrl+K**, is for the super admin and the accountant. It finds students, parents, staff, receipts,
+  expenses, applications, certificates, online payments, classes, exams, coming holidays and the pages of the menu.
+- Type part of a name, in any order, a phone number with or without spaces, an admission number, or the number of a receipt (`R00012`, `r12`
+  or `12`), an expense (`E00012`) or a staff record (`ST001`). UPI and cheque references work too. What a student owes is shown next to the name.
+- Enter opens the first result, and the arrow keys go through the others.
+- It reads as the person who is signed in. The accountant sees teachers with their timetable, but no staff records.
+
 ### Long lists
 
 - Long lists are shown a page at a time, with the number of rows below. A search or filter stays on while the pages are turned.
